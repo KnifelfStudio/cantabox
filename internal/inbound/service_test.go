@@ -643,3 +643,68 @@ func TestPendingPortsErrorStopsTheWrite(t *testing.T) {
 		t.Error("nothing may reach sing-box when the reserved ports are unknown")
 	}
 }
+
+// 重排只改顺序、不应用配置；ids 必须恰好是现有入站，新建的排最后。
+func TestReorder(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	var ids []int64
+	for _, name := range []string{"a", "b", "c"} {
+		in, err := f.svc.Create(ctx, inbound.Inbound{Name: name, Protocol: inbound.VMess})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, in.ID)
+	}
+	a, b, c := ids[0], ids[1], ids[2]
+	applied := f.tx.applied
+	for _, tc := range []struct {
+		name string
+		ids  []int64
+		want any // nil 表示成功
+	}{
+		{"duplicate", []int64{a, a, b}, &inbound.InputError{}},
+		{"missing", []int64{c, a}, &inbound.ConflictError{}},
+		{"unknown", []int64{c, a, b, 999}, &inbound.ConflictError{}},
+		{"ok", []int64{c, a, b}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := f.svc.Reorder(ctx, tc.ids)
+			switch want := tc.want.(type) {
+			case *inbound.InputError:
+				if !errors.As(err, &want) {
+					t.Fatalf("err = %v, want InputError", err)
+				}
+			case *inbound.ConflictError:
+				if !errors.As(err, &want) {
+					t.Fatalf("err = %v, want ConflictError", err)
+				}
+			default:
+				if err != nil {
+					t.Fatal(err)
+				}
+				if names := inboundNames(got); names != "c,a,b" {
+					t.Fatalf("order = %s, want c,a,b", names)
+				}
+			}
+		})
+	}
+	if f.tx.applied != applied {
+		t.Error("reorder must not apply the core config")
+	}
+	if _, err := f.svc.Create(ctx, inbound.Inbound{Name: "d", Protocol: inbound.VMess}); err != nil {
+		t.Fatal(err)
+	}
+	all, _ := f.svc.List(ctx)
+	if names := inboundNames(all); names != "c,a,b,d" {
+		t.Errorf("after create order = %s, want c,a,b,d", names)
+	}
+}
+
+func inboundNames(all []inbound.Inbound) string {
+	names := make([]string, 0, len(all))
+	for _, in := range all {
+		names = append(names, in.Name)
+	}
+	return strings.Join(names, ",")
+}

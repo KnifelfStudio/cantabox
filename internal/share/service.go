@@ -112,23 +112,22 @@ func (s *Service) Links(ctx context.Context, req Request) ([]UserLinks, error) {
 	return out, nil
 }
 
-// Nodes 返回用户 userID 在他绑定的各入站下的节点，顺序同 bindings（store 给出的是按入站 id）。
+// Nodes 返回用户 userID 在他绑定的各入站下的节点，顺序同 inbounds（入站页拖出来的顺序，订阅的 AUTO、FALLBACK 照它排）。
 // 停用的入站也在其中（Inbound.Enabled 为 false），取舍由调用方决定：分享链接标出来，订阅跳过。
 // 分享链接与订阅共用它，"节点 = 入站 + 节点地址 + 用户在该入站下的身份"这条规则只写在这里。
 // 节点地址取入站自己的，没有的留空，由 FillHost 补上全局地址。
 func Nodes(userID int64, inbounds []inbound.Inbound, bindings []user.Binding) []Node {
-	byID := make(map[int64]inbound.Inbound, len(inbounds))
-	for _, in := range inbounds {
-		byID[in.ID] = in
+	mine := make(map[int64]user.Binding)
+	for _, b := range bindings {
+		if b.UserID == userID {
+			mine[b.InboundID] = b
+		}
 	}
 	var out []Node
-	for _, b := range bindings {
-		if b.UserID != userID {
-			continue
-		}
-		in, ok := byID[b.InboundID]
+	for _, in := range inbounds {
+		b, ok := mine[in.ID] // 没有的是没绑定；绑定指向的入站不在 inbounds 里，只有读取之间被删掉才会出现，随之略过
 		if !ok {
-			continue // 绑定随入站级联删除，读取之间被删掉才会出现
+			continue
 		}
 		out = append(out, Node{Inbound: in, Host: in.NodeAddress, Account: Account{Name: b.UserName, Credential: b.Credential}})
 	}

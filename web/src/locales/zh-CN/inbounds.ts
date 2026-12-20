@@ -1,10 +1,14 @@
 // 入站页：列表、新建/编辑对话框、端口健康检查。
 export default {
   inbounds: {
-    columns: { enabled: '启用', name: '名称', domain: '域名', protocol: '协议', port: '端口', users: '用户数', health: '端口状态', actions: '操作' },
+    columns: { order: '顺序', enabled: '启用', name: '名称', domain: '域名', protocol: '协议', port: '端口', users: '用户数', health: '端口状态', actions: '操作' },
     stats: { total: '入站总数', enabled: '已启用', abnormal: '端口异常', traffic: '本周期流量' },
     trafficNotes: { unsupported: '核心不带统计接口', not_running: '核心没在运行', failed: '读取失败' },
     searchPlaceholder: '搜索名称或端口',
+    dragHint: '拖动调整顺序（也可聚焦后按上下方向键）。订阅里的节点按这个顺序排列，Clash 的 AUTO 与 FALLBACK 也是；FALLBACK 优先用排在前面的',
+    dragFiltered: '清除筛选后才能调整顺序',
+    reorderName: '调整 {name} 的顺序',
+    reorderConflict: '入站列表在别处被改过了，已重新加载，请再调整一次顺序',
     allProtocols: '全部协议',
     recheckPorts: '重新检查端口',
     noMatch: '没有符合条件的入站。',

@@ -186,6 +186,7 @@ func (s *server) panel() http.Handler {
 	api.Handle("GET /api/v1/inbounds/protocols", s.requireAuth(s.handleProtocols))
 	api.Handle("GET /api/v1/inbounds", s.requireAuth(s.handleListInbounds))
 	api.Handle("POST /api/v1/inbounds", s.requireSession(s.handleCreateInbound))
+	api.Handle("PUT /api/v1/inbounds/order", s.requireSession(s.handleReorderInbounds))
 	api.Handle("GET /api/v1/inbounds/{id}", s.requireAuth(s.handleGetInbound))
 	api.Handle("PUT /api/v1/inbounds/{id}", s.requireSession(s.handleUpdateInbound))
 	api.Handle("PATCH /api/v1/inbounds/{id}", s.requireAuth(s.handleSetInboundEnabled))

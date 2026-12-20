@@ -3,9 +3,9 @@
 // 顺序怎么提交、失败怎么回滚由页面的 composable 负责（见 useRouteRules 的 move）。
 // 订阅规则管理（设置页）也用它：行内多一个去向下拉（extra 插槽），兜底行带去向（fallback 插槽），没有编辑。
 import { ArrowDown, ArrowRight, ArrowUp, Ellipsis, GripVertical, Pencil, Trash2 } from '@lucide/vue'
-import { ref } from 'vue'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { useDragReorder } from '../composables/useDragReorder'
 import { useIsMobile } from '../composables/useMediaQuery'
 import { t } from '../i18n'
 import EnableSwitch from './EnableSwitch.vue'
@@ -35,31 +35,8 @@ const emit = defineEmits<{
 // 手机宽度下一行放不下五个控件（说明会被挤成一两个字）：只留开关，其余收进菜单。
 const mobile = useIsMobile()
 
-// 原生 HTML5 拖放：拖起时记下位置，放下时挪过去；上移、下移按钮是键盘与触屏的替代。
-const dragFrom = ref<number | null>(null)
-const dragOver = ref<number | null>(null)
-function startDrag(i: number, e: DragEvent) {
-  dragFrom.value = i
-  // Firefox 不 setData 就不开始拖动。
-  e.dataTransfer?.setData('text/plain', String(i))
-  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
-}
-function endDrag() {
-  dragFrom.value = dragOver.value = null
-}
-function drop(to: number) {
-  const from = dragFrom.value
-  endDrag()
-  if (from !== null && from !== to) emit('move', from, to)
-}
-// 放下后它占据目标的位置：往下拖落在目标之后，往上拖落在目标之前，提示线画在对应的一边（用伪元素，不占版面）。
-const DROP_BEFORE = 'before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-primary'
-const DROP_AFTER = 'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary'
-function dropClass(i: number) {
-  const from = dragFrom.value
-  if (from === null || dragOver.value !== i || from === i) return ''
-  return from < i ? DROP_AFTER : DROP_BEFORE
-}
+// 拖动挪位置；上移、下移按钮是键盘与触屏的替代。
+const drag = useDragReorder((from, to) => emit('move', from, to))
 
 // name 给按钮的无障碍名称用（「编辑 2. 备注」）；停用的规则除了变暗，标题里也写明：只靠颜色区分，读屏与色弱的人看不出来。
 const name = (r: T, i: number) => t('routing.list.label', { n: i + 1, name: r.name || t('routing.list.rule') })
@@ -72,12 +49,12 @@ const label = (r: T, i: number) => name(r, i) + (r.enabled ? '' : t('routing.dis
       v-for="(r, i) in rules"
       :key="r.id"
       class="relative flex items-center gap-2 py-3 first:pt-0"
-      :class="dropClass(i)"
+      :class="drag.dropClass(i)"
       :draggable="!busy"
-      @dragstart="startDrag(i, $event)"
-      @dragover.prevent="dragOver = i"
-      @drop.prevent="drop(i)"
-      @dragend="endDrag"
+      @dragstart="drag.start(i, $event)"
+      @dragover.prevent="drag.enter(i)"
+      @drop.prevent="drag.drop(i)"
+      @dragend="drag.end"
     >
       <!-- 触屏不支持 HTML5 拖放，手柄在手机宽度下是个骗人的提示：那里改用 ⋮ 菜单里的上移、下移 -->
       <GripVertical v-if="!mobile" class="size-4 shrink-0 cursor-grab text-muted-foreground" />

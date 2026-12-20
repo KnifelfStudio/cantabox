@@ -14,11 +14,12 @@ import (
 
 // Store 是 Service 需要的持久化能力，由 store.Inbounds 实现。
 type Store interface {
-	List(ctx context.Context) ([]Inbound, error) // 按创建顺序，含已停用的
+	List(ctx context.Context) ([]Inbound, error) // 按列表顺序（Reorder 排的，新建的在最后），含已停用的
 	Get(ctx context.Context, id int64) (Inbound, error)
 	Create(ctx context.Context, in Inbound) (Inbound, error)
 	Update(ctx context.Context, in Inbound) error
 	Delete(ctx context.Context, id int64) error
+	Reorder(ctx context.Context, ids []int64) error // ids 已由 Service 核对过与现有入站完全一致
 	// Cert 返回入站可以引用的面板证书 id；不存在时 ok 为 false。
 	Cert(ctx context.Context, id int64) (c PanelCert, ok bool, err error)
 	// RulesUsing 返回条件里引用入站 id 的路由规则（5.2，给人看的描述）；没有就是空。
@@ -212,6 +213,38 @@ func (s *Service) Delete(ctx context.Context, id int64) error {
 		}
 		return apply(ctx)
 	})
+}
+
+// Reorder 按 ids 的顺序重排全部入站，订阅里的节点（Clash 的 AUTO、FALLBACK 等）照这个顺序。
+// ids 必须恰好是现有入站的 id：重复是请求写错了（400），集合不同是页面拿着的列表过时了（409），
+// 不悄悄把没列出的入站挪到某个位置。sing-box 配置按 id 排、与顺序无关，所以只改库，不重启核心。
+func (s *Service) Reorder(ctx context.Context, ids []int64) ([]Inbound, error) {
+	var out []Inbound
+	err := s.cfg.Tx.InTx(ctx, func(st Store, _ func(context.Context) error) error {
+		all, err := st.List(ctx)
+		if err != nil {
+			return fmt.Errorf("list inbounds: %w", err)
+		}
+		seen := make(map[int64]bool, len(ids))
+		for _, id := range ids {
+			if seen[id] {
+				return invalid(fmt.Sprintf("inbound %d is listed twice", id))
+			}
+			seen[id] = true
+		}
+		if len(ids) != len(all) || slices.ContainsFunc(all, func(in Inbound) bool { return !seen[in.ID] }) {
+			return &ConflictError{Msg: "the inbound list has changed since it was loaded; reload and try again"}
+		}
+		if err := st.Reorder(ctx, ids); err != nil {
+			return err
+		}
+		out, err = st.List(ctx)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // validate 是 Normalize 加上需要查库、碰文件系统的检查，所以放在 Service 而不是纯函数的 Normalize 里。

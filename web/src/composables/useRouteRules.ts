@@ -71,7 +71,7 @@ export function useRouteRules() {
 
 /**
  * 把有序列表的第 from 条挪到第 to 条：先在页面上挪（拖拽要立即看到结果），再提交整个顺序、以服务端返回的为准；
- * 失败则重新加载服务端的顺序并抛出错误。路由规则与 DNS 规则共用。
+ * 失败则重新加载服务端的顺序并抛出错误。路由规则、DNS 规则与入站共用。
  */
 export async function moveOrdered<T extends { id: number }>(list: Ref<T[]>, from: number, to: number, save: (ids: number[]) => Promise<T[]>, reload: () => Promise<void>) {
   const next = moveItem(list.value, from, to)

@@ -137,3 +137,5 @@ export const createInbound = (input: InboundInput) => request<Inbound>('POST', '
 export const updateInbound = (id: number, input: InboundInput) => request<Inbound>('PUT', `inbounds/${id}`, input)
 export const setInboundEnabled = (id: number, enabled: boolean) => request<Inbound>('PATCH', `inbounds/${id}`, { enabled })
 export const deleteInbound = (id: number) => request<void>('DELETE', `inbounds/${id}`)
+/** 整体重排（订阅里节点的顺序）；ids 必须恰好是现有的全部入站，过时的列表 409。 */
+export const reorderInbounds = (ids: number[]) => request<Inbound[]>('PUT', 'inbounds/order', { ids })

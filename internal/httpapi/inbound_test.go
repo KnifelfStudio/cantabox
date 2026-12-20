@@ -77,6 +77,10 @@ func (f *fakeInbounds) Delete(ctx context.Context, id int64) error {
 	return f.record(ctx, fmt.Sprintf("delete %d", id))
 }
 
+func (f *fakeInbounds) Reorder(ctx context.Context, ids []int64) ([]inbound.Inbound, error) {
+	return nil, f.record(ctx, fmt.Sprint("reorder ", ids))
+}
+
 func (f *fakeInbounds) called() string {
 	f.mu.Lock()
 	defer f.mu.Unlock()

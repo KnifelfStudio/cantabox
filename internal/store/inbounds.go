@@ -65,9 +65,9 @@ func encodeInbound(in inbound.Inbound) (inboundJSON, error) {
 	return out, nil
 }
 
-// List 按 id 升序（即创建顺序）返回所有入站，包括已停用的。
+// List 按列表顺序返回所有入站，包括已停用的（position 相同的按 id，只有直接改库才会出现）。
 func (s *Inbounds) List(ctx context.Context) ([]inbound.Inbound, error) {
-	rows, err := s.q.QueryContext(ctx, "SELECT "+inboundColumns+" FROM inbounds ORDER BY id")
+	rows, err := s.q.QueryContext(ctx, "SELECT "+inboundColumns+" FROM inbounds ORDER BY position, id")
 	if err != nil {
 		return nil, fmt.Errorf("list inbounds: %w", err)
 	}
@@ -98,14 +98,15 @@ func (s *Inbounds) Get(ctx context.Context, id int64) (inbound.Inbound, error) {
 	return in, nil
 }
 
-// Create 写入 in（忽略其 ID），返回带上自增 ID 的入站。
+// Create 写入 in（忽略其 ID），排在列表最后，返回带上自增 ID 的入站。
 func (s *Inbounds) Create(ctx context.Context, in inbound.Inbound) (inbound.Inbound, error) {
 	j, err := encodeInbound(in)
 	if err != nil {
 		return inbound.Inbound{}, fmt.Errorf("encode inbound: %w", err)
 	}
 	res, err := s.q.ExecContext(ctx,
-		"INSERT INTO inbounds (name, protocol, port, enabled, node_address, listener, tls, transport, options, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		"INSERT INTO inbounds (position, name, protocol, port, enabled, node_address, listener, tls, transport, options, created_at) "+
+			"VALUES ((SELECT COALESCE(MAX(position), 0) + 1 FROM inbounds), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		in.Name, in.Protocol, in.Port, in.Enabled, in.NodeAddress, j.listener, j.tls, j.transport, j.options, in.CreatedAt.Unix())
 	if err != nil {
 		return inbound.Inbound{}, fmt.Errorf("create inbound: %w", err)
@@ -138,6 +139,20 @@ func (s *Inbounds) Delete(ctx context.Context, id int64) error {
 		return fmt.Errorf("delete inbound: %w", err)
 	}
 	return expectOneRow(res, "delete inbound", inbound.ErrNotFound)
+}
+
+// Reorder 把 ids 依次排在 1、2、3……；要在事务里调用，否则中途失败会留下一半的顺序。
+func (s *Inbounds) Reorder(ctx context.Context, ids []int64) error {
+	for i, id := range ids {
+		res, err := s.q.ExecContext(ctx, "UPDATE inbounds SET position = ? WHERE id = ?", i+1, id)
+		if err != nil {
+			return fmt.Errorf("reorder inbounds: %w", err)
+		}
+		if err := expectOneRow(res, "reorder inbounds", inbound.ErrNotFound); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Cert 返回入站可以引用的面板证书 id（certs 表）；不存在时 ok 为 false。

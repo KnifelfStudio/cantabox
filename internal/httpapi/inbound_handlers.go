@@ -17,6 +17,7 @@ type InboundService interface {
 	Update(ctx context.Context, id int64, in inbound.Inbound) (inbound.Inbound, error)
 	SetEnabled(ctx context.Context, id int64, enabled bool) (inbound.Inbound, error)
 	Delete(ctx context.Context, id int64) error
+	Reorder(ctx context.Context, ids []int64) ([]inbound.Inbound, error)
 }
 
 type setEnabledRequest struct {
@@ -150,4 +151,23 @@ func (s *server) pathID(w http.ResponseWriter, r *http.Request, notFound error) 
 		return 0, false
 	}
 	return id, true
+}
+
+// handleReorderInbounds 整体重排：ids 必须恰好是现有入站（过时的列表 409），响应是重排后的列表，同 handleListInbounds。
+func (s *server) handleReorderInbounds(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	var req reorderRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		s.writeError(w, r, err)
+		return
+	}
+	list, err := s.cfg.Inbounds.Reorder(context.WithoutCancel(r.Context()), req.IDs)
+	if err != nil {
+		s.writeError(w, r, err)
+		return
+	}
+	out := make([]inbound.Inbound, 0, len(list))
+	for _, in := range list {
+		out = append(out, redactFor(p, in))
+	}
+	writeJSON(w, http.StatusOK, out)
 }

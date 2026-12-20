@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -91,6 +92,8 @@ func (b Builder) Build(ctx context.Context, q store.Querier, f Features) ([]byte
 	if err != nil {
 		return nil, fmt.Errorf("list inbounds: %w", err)
 	}
+	// 列表顺序（position）只给订阅用：配置按 id 排，拖动排序不改 config.json，也就不必重启核心。
+	slices.SortFunc(all, func(a, b inbound.Inbound) int { return cmp.Compare(a.ID, b.ID) })
 	if all, err = b.resolveCerts(ctx, ins, all); err != nil {
 		return nil, err
 	}

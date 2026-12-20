@@ -4,6 +4,7 @@ import * as api from '../api/inbounds'
 import { errorText } from '../api/errors'
 import { getSettings } from '../api/settings'
 import { nodeHost as nodeHostOf } from '../utils/inbounds'
+import { moveOrdered } from './useRouteRules'
 
 /** 入站列表与操作。列表只属于入站页，每次调用得到独立的实例。 */
 export function useInbounds() {
@@ -56,5 +57,8 @@ export function useInbounds() {
     inbounds.value = inbounds.value.filter((i) => i.id !== id)
   }
 
-  return { inbounds, protocols, certs, nodeHost, loaded, loadError, load, create, update, setEnabled, remove }
+  // 顺序就是订阅里节点的顺序；重排不重启核心。
+  const move = (from: number, to: number) => moveOrdered(inbounds, from, to, api.reorderInbounds, load)
+
+  return { inbounds, protocols, certs, nodeHost, loaded, loadError, load, create, update, setEnabled, remove, move }
 }

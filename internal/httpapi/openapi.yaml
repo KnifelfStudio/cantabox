@@ -769,6 +769,35 @@ paths:
         '422': { $ref: '#/components/responses/ConfigRejected' }
         '500': { $ref: '#/components/responses/StartFailed' }
 
+  /api/v1/inbounds/order:
+    put:
+      operationId: reorderInbounds
+      tags: [入站]
+      summary: 重排入站
+      description: |
+        列表顺序就是订阅里节点的顺序（Clash 的 AUTO、FALLBACK 等）。`ids` 必须**恰好**是现有的全部入站（重复 400 `invalid_input`；
+        多了或少了 409 `conflict`，说明列表过时了，重新读取再试）。sing-box 配置与顺序无关，重排不重启核心。
+      security:
+        - sessionCookie: []
+      x-session-only: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Reorder' }
+      responses:
+        '200':
+          description: 新顺序的入站列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Inbound' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/SessionRequired' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
   /api/v1/inbounds/{id}:
     get:
       operationId: getInbound

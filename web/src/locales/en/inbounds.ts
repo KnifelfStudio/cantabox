@@ -2,10 +2,14 @@ import type zh from '../zh-CN/inbounds'
 
 export default {
   inbounds: {
-    columns: { enabled: 'Enabled', name: 'Name', domain: 'Domain', protocol: 'Protocol', port: 'Port', users: 'Users', health: 'Port status', actions: 'Actions' },
+    columns: { order: 'Order', enabled: 'Enabled', name: 'Name', domain: 'Domain', protocol: 'Protocol', port: 'Port', users: 'Users', health: 'Port status', actions: 'Actions' },
     stats: { total: 'Inbounds', enabled: 'Enabled', abnormal: 'Port problems', traffic: 'Traffic this period' },
     trafficNotes: { unsupported: 'Core has no stats API', not_running: 'Core is not running', failed: 'Failed to load' },
     searchPlaceholder: 'Name or port',
+    dragHint: 'Drag to reorder (or focus and use the up/down arrow keys). Subscriptions list nodes in this order, including Clash AUTO and FALLBACK; FALLBACK prefers the ones on top',
+    dragFiltered: 'Clear the filters to reorder',
+    reorderName: 'Reorder {name}',
+    reorderConflict: 'The inbound list was changed elsewhere and has been reloaded; reorder again',
     allProtocols: 'All protocols',
     recheckPorts: 'Recheck ports',
     noMatch: 'No inbounds match.',

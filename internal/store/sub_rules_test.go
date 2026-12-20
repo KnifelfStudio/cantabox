@@ -25,12 +25,12 @@ func TestSubRulesSeedMatchesTable(t *testing.T) {
 	if err := v101.Init(ctx); err != nil {
 		t.Fatal(err)
 	}
-	// 版本 1 的新结构：把新库的版本号退回 1，再升一次。
+	// 版本 1 的新结构：把新库的版本号退回 1、撤掉版本 2 之后的改动（3.sql 加的 inbounds.position），再升一次。
 	v1new := openTemp(t)
 	if err := v1new.Init(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := v1new.ExecContext(ctx, "DELETE FROM sub_rules WHERE type = 'GEOIP'; PRAGMA user_version = 1"); err != nil {
+	if _, err := v1new.ExecContext(ctx, "DELETE FROM sub_rules WHERE type = 'GEOIP'; ALTER TABLE inbounds DROP COLUMN position; PRAGMA user_version = 1"); err != nil {
 		t.Fatal(err)
 	}
 	if err := v1new.Init(ctx); err != nil {

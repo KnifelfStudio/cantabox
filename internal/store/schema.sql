@@ -46,9 +46,12 @@ CREATE TABLE IF NOT EXISTS api_tokens (
 -- 停用的入站同样占着端口，重新启用时不会撞上别的入站。
 -- AUTOINCREMENT：id 会进 sing-box 的 tag 和后续的用户凭据，删除后不复用，避免旧数据指向新入站。
 -- node_address 是该入站自己的节点地址（分享链接与订阅里的服务器），空串表示沿用设置里的全局地址。
+-- position 是列表顺序（升序，新建的排最后，重排时整体改写），订阅里的节点照它排；sing-box 配置仍按 id，重排不必重启核心。
+-- DEFAULT 0 只为让升级脚本能 ADD COLUMN，写入总是给出值。
 -- created_at 为 Unix 秒。
 CREATE TABLE IF NOT EXISTS inbounds (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    position     INTEGER NOT NULL DEFAULT 0,
     name         TEXT    NOT NULL UNIQUE,
     protocol     TEXT    NOT NULL CHECK (protocol IN ('vless', 'vmess', 'trojan', 'hysteria2', 'tuic', 'anytls', 'naive', 'snell')),
     port         INTEGER NOT NULL UNIQUE CHECK (port BETWEEN 1 AND 65535),

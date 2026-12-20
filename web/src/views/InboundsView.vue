@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ChevronRight, Ellipsis, Plus, RefreshCw, Search, X } from '@lucide/vue'
-import { computed, ref, watch } from 'vue'
+import { ChevronRight, Ellipsis, GripVertical, Plus, RefreshCw, Search, X } from '@lucide/vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { Badge } from '@/components/ui/badge'
@@ -10,6 +10,7 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { ApiError } from '../api/client'
 import { errorText } from '../api/errors'
 import type { Inbound, InboundInput, Protocol } from '../api/inbounds'
 import ConfirmDeleteDialog from '../components/ConfirmDeleteDialog.vue'
@@ -23,6 +24,7 @@ import RowActions from '../components/RowActions.vue'
 import SectionCard from '../components/SectionCard.vue'
 import StatStrip from '../components/StatStrip.vue'
 import StatusTag from '../components/StatusTag.vue'
+import { useDragReorder } from '../composables/useDragReorder'
 import { useHealth } from '../composables/useHealth'
 import { useInboundUsage } from '../composables/useInboundUsage'
 import { useInbounds } from '../composables/useInbounds'
@@ -35,7 +37,7 @@ import { deleteInboundErrorText, inboundHost, PROTOCOL_LABELS, summarize, tlsLab
 
 const route = useRoute()
 const router = useRouter()
-const { inbounds, protocols, certs, nodeHost, loaded, loadError, load, create, update, setEnabled, remove } = useInbounds()
+const { inbounds, protocols, certs, nodeHost, loaded, loadError, load, create, update, setEnabled, remove, move } = useInbounds()
 const firstLoad = load()
 
 // 端口状态：后台定时检查，这里只读结果。启停、编辑之后核心要重启，下一轮检查会先等它起来。
@@ -171,6 +173,34 @@ async function toggle(inb: Inbound, enabled: boolean | string | number) {
   }
 }
 
+// 调整顺序（订阅里节点的顺序）：宽屏表格里拖动行，或聚焦手柄按上下方向键。筛选着时看到的不是整份列表，
+// 行的位置对不上真实顺序，所以只在没有筛掉任何入站时可用（filterInbounds 保持原顺序，条数相同即是整份）。
+// 重排只改库、不重启核心，很快；期间仍锁住，免得两次提交交错。
+const moving = ref(false)
+const filtered = computed(() => rows.value.length !== inbounds.value.length)
+const canReorder = computed(() => !filtered.value && !moving.value && busyId.value === null)
+async function shift(from: number, to: number) {
+  if (!canReorder.value || to < 0 || to >= inbounds.value.length) return
+  moving.value = true
+  actionError.value = ''
+  try {
+    await move(from, to)
+  } catch (e) {
+    actionError.value = e instanceof ApiError && e.code === 'conflict' ? t('inbounds.reorderConflict') : errorText(e)
+  } finally {
+    moving.value = false
+  }
+}
+const drag = useDragReorder(shift)
+// 方向键挪动：提交期间手柄是禁用的（浏览器会让它失焦），行也换了位置，挪完把焦点放回同一个入站的手柄上，才能接着按。
+const gripId = (inb: Inbound) => `inbound-grip-${inb.id}`
+async function nudge(i: number, by: number) {
+  const inb = rows.value[i]!
+  await shift(i, i + by)
+  await nextTick()
+  document.getElementById(gripId(inb))?.focus()
+}
+
 // 删除确认交给 ConfirmDeleteDialog（执行中转圈，失败原因留在对话框里）；target 在关闭动画期间保留，文字才不会闪空。
 const deleteTarget = ref<Inbound | null>(null)
 const deleteOpen = ref(false)
@@ -275,9 +305,10 @@ async function submitDelete() {
               </div>
             </li>
           </ul>
-          <DataTable v-else class="min-w-[920px]">
+          <DataTable v-else class="min-w-[950px]">
             <TableHeader>
               <TableRow>
+                <TableHead class="w-8"><span class="sr-only">{{ t('inbounds.columns.order') }}</span></TableHead>
                 <TableHead class="w-10"><span class="sr-only">{{ t('inbounds.boundUsers') }}</span></TableHead>
                 <TableHead class="w-18">{{ t('inbounds.columns.enabled') }}</TableHead>
                 <TableHead>{{ t('inbounds.columns.name') }}</TableHead>
@@ -290,8 +321,33 @@ async function submitDelete() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              <template v-for="inb in rows" :key="inb.id">
-                <TableRow>
+              <template v-for="(inb, i) in rows" :key="inb.id">
+                <TableRow
+                  class="relative"
+                  :class="drag.dropClass(i)"
+                  :draggable="canReorder"
+                  @dragstart="drag.start(i, $event)"
+                  @dragover.prevent="drag.enter(i)"
+                  @drop.prevent="drag.drop(i)"
+                  @dragend="drag.end"
+                >
+                  <!-- 拖动手柄兼提示：悬停说明顺序的用处；它是按钮，键盘用户聚焦后按上下方向键挪动 -->
+                  <TableCell class="pr-0">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      class="cursor-grab text-muted-foreground"
+                      :disabled="!canReorder"
+                      :aria-label="t('inbounds.reorderName', { name: inb.name })"
+                      :title="filtered ? t('inbounds.dragFiltered') : t('inbounds.dragHint')"
+                      :id="gripId(inb)"
+                      @keydown.up.prevent="nudge(i, -1)"
+                      @keydown.down.prevent="nudge(i, 1)"
+                    >
+                      <GripVertical />
+                    </Button>
+                  </TableCell>
                   <TableCell>
                     <Button
                       type="button"
@@ -339,7 +395,7 @@ async function submitDelete() {
                 </TableRow>
                 <!-- 展开：绑定了这个入站的用户与他们的状态。展开行不是数据行，不要悬停底色 -->
                 <TableRow v-if="isExpanded(inb)" class="hover:bg-transparent">
-                  <TableCell :id="detailId(inb)" colspan="9" class="whitespace-normal">
+                  <TableCell :id="detailId(inb)" colspan="10" class="whitespace-normal">
                     <InboundBoundUsers :users="boundOf(inb)" :failed="usersFailed" />
                   </TableCell>
                 </TableRow>

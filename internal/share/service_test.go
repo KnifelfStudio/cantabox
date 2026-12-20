@@ -222,3 +222,16 @@ func TestNewServiceValidatesConfig(t *testing.T) {
 		t.Error("empty config accepted")
 	}
 }
+
+// 节点顺序跟入站列表走（入站页拖出来的顺序），不跟绑定的顺序（按入站 id）。
+func TestNodesFollowInboundOrder(t *testing.T) {
+	inbounds := []inbound.Inbound{{ID: 3, Name: "c"}, {ID: 1, Name: "a"}, {ID: 2, Name: "b"}}
+	bindings := []user.Binding{{UserID: 7, InboundID: 1}, {UserID: 7, InboundID: 2}, {UserID: 8, InboundID: 3}, {UserID: 7, InboundID: 3}, {UserID: 7, InboundID: 99}}
+	var got []string
+	for _, n := range Nodes(7, inbounds, bindings) {
+		got = append(got, n.Inbound.Name)
+	}
+	if s := strings.Join(got, ","); s != "c,a,b" {
+		t.Errorf("nodes = %s, want c,a,b", s)
+	}
+}
