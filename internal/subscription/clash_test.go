@@ -234,7 +234,8 @@ func groups(t *testing.T, cfg map[string]any) map[string]group {
 	return out
 }
 
-// 策略组、节点名与规则骨架，以及没有节点时的配置。两个组：PROXY（select，首位是 AUTO，其后是节点）与 AUTO（url-test，成员是节点）；
+// 策略组、节点名与规则骨架，以及没有节点时的配置。三个组：PROXY（select：AUTO、FALLBACK、节点）、AUTO（url-test：FALLBACK、节点）
+// 与 FALLBACK（fallback：节点）；
 // 这里没有缓存任何规则集，规则只剩表里不依赖规则集的几行。
 func TestClashGroupsAndRules(t *testing.T) {
 	tests := []struct {
@@ -245,14 +246,14 @@ func TestClashGroupsAndRules(t *testing.T) {
 		count     int
 	}{
 		{
-			name: "PROXY holds AUTO first and then the nodes", nodes: []string{"hk", "jp"},
-			selectors: []string{"AUTO", "hk", "jp"},
+			name: "PROXY holds AUTO and FALLBACK first and then the nodes", nodes: []string{"hk", "jp"},
+			selectors: []string{"AUTO", "FALLBACK", "hk", "jp"},
 			rules:     []string{"DOMAIN,clash.razord.top,DIRECT", "DOMAIN,yacd.haishan.me,DIRECT", "GEOIP,LAN,DIRECT", "GEOIP,CN,DIRECT", "MATCH,PROXY"}, count: 2,
 		},
 		{
-			name: "a node named like a group or a built-in outbound is renamed", nodes: []string{"DIRECT", "PROXY", "GLOBAL", "DIRECT (2)"},
-			selectors: []string{"AUTO", "DIRECT (2)", "PROXY (2)", "GLOBAL (2)", "DIRECT (2) (2)"},
-			rules:     []string{"DOMAIN,clash.razord.top,DIRECT", "DOMAIN,yacd.haishan.me,DIRECT", "GEOIP,LAN,DIRECT", "GEOIP,CN,DIRECT", "MATCH,PROXY"}, count: 4,
+			name: "a node named like a group or a built-in outbound is renamed", nodes: []string{"DIRECT", "PROXY", "GLOBAL", "FALLBACK", "DIRECT (2)"},
+			selectors: []string{"AUTO", "FALLBACK", "DIRECT (2)", "PROXY (2)", "GLOBAL (2)", "FALLBACK (2)", "DIRECT (2) (2)"},
+			rules:     []string{"DOMAIN,clash.razord.top,DIRECT", "DOMAIN,yacd.haishan.me,DIRECT", "GEOIP,LAN,DIRECT", "GEOIP,CN,DIRECT", "MATCH,PROXY"}, count: 5,
 		},
 		{
 			name:      "no nodes: an importable config that rejects everything instead of silently going direct",
@@ -275,11 +276,14 @@ func TestClashGroupsAndRules(t *testing.T) {
 				t.Errorf("PROXY = %+v, want select of %v", g["PROXY"], tt.selectors)
 			}
 			if len(tt.nodes) > 0 {
-				if a := g["AUTO"]; a.Type != "url-test" || len(a.Proxies) != tt.count {
-					t.Errorf("AUTO = %+v, want url-test of the %d nodes", a, tt.count)
+				if a := g["AUTO"]; a.Type != "url-test" || len(a.Proxies) != tt.count+1 || a.Proxies[0] != "FALLBACK" {
+					t.Errorf("AUTO = %+v, want url-test of FALLBACK and the %d nodes", a, tt.count)
 				}
-				if len(g) != 2 {
-					t.Errorf("proxy groups = %+v, want PROXY and AUTO", g)
+				if f := g["FALLBACK"]; f.Type != "fallback" || !reflect.DeepEqual(f.Proxies, tt.selectors[2:]) {
+					t.Errorf("FALLBACK = %+v, want fallback of the nodes", f)
+				}
+				if len(g) != 3 {
+					t.Errorf("proxy groups = %+v, want PROXY, AUTO and FALLBACK", g)
 				}
 			} else if len(g) != 1 {
 				t.Errorf("proxy groups = %+v, want PROXY only", g)
@@ -408,7 +412,7 @@ func TestClashTable(t *testing.T) {
 		}
 	}
 	g := groups(t, cfg)
-	if !reflect.DeepEqual(g["PROXY"].Proxies, []string{"AUTO", "hk"}) || g["PROXY"].Type != "select" || g["AUTO"].Type != "url-test" || !reflect.DeepEqual(g["AUTO"].Proxies, []string{"hk"}) {
+	if !reflect.DeepEqual(g["PROXY"].Proxies, []string{"AUTO", "FALLBACK", "hk"}) || g["PROXY"].Type != "select" || g["AUTO"].Type != "url-test" || !reflect.DeepEqual(g["AUTO"].Proxies, []string{"FALLBACK", "hk"}) {
 		t.Errorf("proxy groups = %+v", g)
 	}
 }

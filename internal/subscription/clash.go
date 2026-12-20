@@ -16,7 +16,8 @@ import (
 // 字段名以 mihomo 官方文档（wiki.metacubex.one 的 config/proxies）为准，七种协议里它不支持 Naive，
 // 也不能连没有 TLS 的 Trojan（Trojan 在 mihomo 里强制 TLS）；这些节点由 Unsupported 报告、Service 跳过。
 //
-// 骨架是两个策略组：PROXY（选择组，首位是 auto，其后是全部节点）与 auto（自动测速，成员是全部节点）。
+// 骨架是三个策略组：PROXY（选择组：AUTO、FALLBACK、全部节点）、AUTO（自动测速：FALLBACK、全部节点）与
+// FALLBACK（故障转移：全部节点，按顺序用第一个可用的）。sing-box 没有故障转移类型的出站，那边仍只有 proxy 与 auto。
 // 规则照分流表（Profile.Table；默认表 rules.Table 取自 Loyalsoldier/clash-rules 的白名单模式）写，见 clashTableRules。
 type clash struct{}
 
@@ -27,12 +28,13 @@ func (clash) RuleSetFormat() rules.Format { return rules.YAML }
 // 配置里固定的名字：策略组与 mihomo 内置的出站名。节点名要避开它们（uniqueTags），
 // 内置名之外还有 GLOBAL（mihomo 自动生成的全局组）。
 const (
-	clashSelect = "PROXY"
-	clashAuto   = "AUTO"
-	clashTest   = "https://www.gstatic.com/generate_204" // 自动测速用的地址
+	clashSelect   = "PROXY"
+	clashAuto     = "AUTO"
+	clashFallback = "FALLBACK"
+	clashTest     = "https://www.gstatic.com/generate_204" // 自动测速与故障转移用的地址
 )
 
-var clashReserved = []string{clashSelect, clashAuto, "DIRECT", "REJECT", "REJECT-DROP", "PASS", "COMPATIBLE", "GLOBAL"}
+var clashReserved = []string{clashSelect, clashAuto, clashFallback, "DIRECT", "REJECT", "REJECT-DROP", "PASS", "COMPATIBLE", "GLOBAL"}
 
 // clashProtocols 一种协议一条：身份与协议专属参数；与 share 的 linkers、subscription 的 singBoxProtocols 并列，
 // 加协议要一起加，没有对应项的协议（Naive）就是 mihomo 不支持，有测试盯着。
@@ -183,8 +185,9 @@ func (clash) Render(p Profile) ([]byte, error) {
 		cfg.Rules = []string{"GEOIP,LAN,DIRECT,no-resolve", "MATCH,REJECT"}
 	} else {
 		cfg.Groups = []clashGroup{
-			{Name: clashSelect, Type: "select", Proxies: append([]string{clashAuto}, tags...)},
-			{Name: clashAuto, Type: "url-test", Proxies: tags, URL: clashTest, Interval: 300},
+			{Name: clashSelect, Type: "select", Proxies: append([]string{clashAuto, clashFallback}, tags...)},
+			{Name: clashAuto, Type: "url-test", Proxies: append([]string{clashFallback}, tags...), URL: clashTest, Interval: 300},
+			{Name: clashFallback, Type: "fallback", Proxies: tags, URL: clashTest, Interval: 300},
 		}
 		cfg.Rules, cfg.RuleProviders = clashTableRules(p.Custom, p.Table, p.RuleSets)
 	}
