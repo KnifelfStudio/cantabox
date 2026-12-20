@@ -23,7 +23,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # 版本号要是 X.Y.Z[-pre]：镜像的 semver 标签和面板比较新版本都按这个格式解析。
       - name: check version
@@ -33,9 +33,9 @@ jobs:
         run: |
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::版本号格式应为 X.Y.Z，收到 $VERSION"; exit 1; }
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -43,7 +43,7 @@ jobs:
       # 标签：v1.2.3（或手动填 1.2.3）→ 1.2.3；在 main 上手动运行 → latest 与 sha-xxxxxxx。
       # value 为空时 semver 取 git 标签，手动填了版本就用填的。
       - id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           # 镜像名 = Docker Hub 用户名/cantabox；workflow 级 env 取不到 secrets，所以直接写在这里。
           images: ${{ secrets.DOCKERHUB_USERNAME }}/cantabox
@@ -53,9 +53,9 @@ jobs:
             type=sha
 
       # 模拟只用于最终阶段；Go 编译在 Dockerfile 里原生交叉完成。
-      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-qemu-action@v4
 
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64,linux/arm64,linux/arm/v7
