@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronRight, Ellipsis, GripVertical, Plus, RefreshCw, Search, X } from '@lucide/vue'
+import { ArrowDown, ArrowUp, ChevronRight, Ellipsis, GripVertical, Plus, RefreshCw, Search, X } from '@lucide/vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
@@ -173,7 +173,7 @@ async function toggle(inb: Inbound, enabled: boolean | string | number) {
   }
 }
 
-// 调整顺序（订阅里节点的顺序）：宽屏表格里拖动行，或聚焦手柄按上下方向键。筛选着时看到的不是整份列表，
+// 调整顺序（订阅里节点的顺序）：宽屏表格里拖动行，或聚焦手柄按上下方向键；手机宽度用上移、下移按钮（触屏不支持 HTML5 拖放）。筛选着时看到的不是整份列表，
 // 行的位置对不上真实顺序，所以只在没有筛掉任何入站时可用（filterInbounds 保持原顺序，条数相同即是整份）。
 // 重排只改库、不重启核心，很快；期间仍锁住，免得两次提交交错。
 const moving = ref(false)
@@ -273,7 +273,7 @@ async function submitDelete() {
         <!-- 宽屏是标准的多列表格；窄屏只有一列：操作换到内容下面，免得名称与说明被挤成一两个字一行 -->
         <template v-if="rows.length">
           <ul v-if="isMobile" class="divide-y">
-            <li v-for="inb in rows" :key="inb.id" class="py-3 first:pt-0 last:pb-0">
+            <li v-for="(inb, i) in rows" :key="inb.id" class="py-3 first:pt-0 last:pb-0">
               <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                 <div class="flex min-w-0 flex-1 basis-52 items-start gap-2">
                   <Button
@@ -298,7 +298,34 @@ async function submitDelete() {
                     </div>
                   </div>
                 </div>
-                <RowActions v-bind="actionProps(inb)" @toggle="toggle(inb, $event)" @edit="openEdit(inb)" @delete="askDelete(inb)" />
+                <!-- gap-3：官方 Switch 用 ::after 把点击区向两侧外扩 12px，与下移按钮之间要留够，免得点按钮变成点开关 -->
+                <div class="flex items-center gap-3">
+                  <div class="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      :disabled="!canReorder || i === 0"
+                      :aria-label="t('inbounds.moveUp', { name: inb.name })"
+                      :title="filtered ? t('inbounds.dragFiltered') : t('inbounds.moveUp', { name: inb.name })"
+                      @click="shift(i, i - 1)"
+                    >
+                      <ArrowUp />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      :disabled="!canReorder || i === rows.length - 1"
+                      :aria-label="t('inbounds.moveDown', { name: inb.name })"
+                      :title="filtered ? t('inbounds.dragFiltered') : t('inbounds.moveDown', { name: inb.name })"
+                      @click="shift(i, i + 1)"
+                    >
+                      <ArrowDown />
+                    </Button>
+                  </div>
+                  <RowActions v-bind="actionProps(inb)" @toggle="toggle(inb, $event)" @edit="openEdit(inb)" @delete="askDelete(inb)" />
+                </div>
               </div>
               <div v-if="isExpanded(inb)" :id="detailId(inb)" class="mt-2 pl-8">
                 <InboundBoundUsers :users="boundOf(inb)" :failed="usersFailed" />

@@ -9,6 +9,8 @@ export default {
     dragHint: 'Drag to reorder (or focus and use the up/down arrow keys). Subscriptions list nodes in this order, including Clash AUTO and FALLBACK; FALLBACK prefers the ones on top',
     dragFiltered: 'Clear the filters to reorder',
     reorderName: 'Reorder {name}',
+    moveUp: 'Move {name} up',
+    moveDown: 'Move {name} down',
     reorderConflict: 'The inbound list was changed elsewhere and has been reloaded; reorder again',
     allProtocols: 'All protocols',
     recheckPorts: 'Recheck ports',

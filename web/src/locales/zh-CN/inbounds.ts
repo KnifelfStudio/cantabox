@@ -8,6 +8,8 @@ export default {
     dragHint: '拖动调整顺序（也可聚焦后按上下方向键）。订阅里的节点按这个顺序排列，Clash 的 AUTO 与 FALLBACK 也是；FALLBACK 优先用排在前面的',
     dragFiltered: '清除筛选后才能调整顺序',
     reorderName: '调整 {name} 的顺序',
+    moveUp: '上移 {name}',
+    moveDown: '下移 {name}',
     reorderConflict: '入站列表在别处被改过了，已重新加载，请再调整一次顺序',
     allProtocols: '全部协议',
     recheckPorts: '重新检查端口',
