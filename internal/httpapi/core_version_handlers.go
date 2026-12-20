@@ -21,6 +21,7 @@ type CoreVersionService interface {
 	Upload(ctx context.Context, r io.Reader, accept bool) error
 	Switch(ctx context.Context, id string, accept bool) error
 	Rollback(ctx context.Context, accept bool) error
+	Reset(ctx context.Context, accept bool) error
 	Delete(ctx context.Context, id string) error
 }
 
@@ -37,7 +38,7 @@ type installedVersionResponse struct {
 }
 
 type versionOpResponse struct {
-	Kind      string    `json:"kind"`   // install / upload / switch / rollback
+	Kind      string    `json:"kind"`   // install / upload / switch / rollback / reset
 	Target    string    `json:"target"` // 版本号；上传的核心在认出之前为空
 	Stage     string    `json:"stage"`  // downloading / verifying / switching
 	StartedAt time.Time `json:"started_at"`
@@ -61,13 +62,14 @@ type versionsResponse struct {
 	Current    string                     `json:"current"`
 	Previous   string                     `json:"previous"`
 	Keep       int                        `json:"keep"`
+	Bundled    bool                       `json:"bundled"` // 有面板自带的核心，可以恢复默认
 	Installed  []installedVersionResponse `json:"installed"`
 	Op         *versionOpResponse         `json:"op"`
 	Last       *versionResultResponse     `json:"last"`
 }
 
 func toVersionsResponse(v core.VersionsView) versionsResponse {
-	out := versionsResponse{CustomPath: v.CustomPath, Current: v.Current, Previous: v.Previous, Keep: v.Keep, Installed: []installedVersionResponse{}}
+	out := versionsResponse{CustomPath: v.CustomPath, Current: v.Current, Previous: v.Previous, Keep: v.Keep, Bundled: v.Bundled, Installed: []installedVersionResponse{}}
 	for _, iv := range v.Installed {
 		out.Installed = append(out.Installed, installedVersionResponse{ID: iv.ID, Version: iv.Version, V2RayAPI: iv.V2RayAPI, Source: iv.Source, InstalledAt: iv.InstalledAt, Size: iv.Size})
 	}
@@ -220,6 +222,10 @@ func (s *server) handleSwitchCoreVersion(ctx context.Context, req versionActionR
 
 func (s *server) handleRollbackCoreVersion(ctx context.Context, req versionActionRequest) error {
 	return s.cfg.CoreVersions.Rollback(ctx, req.AcceptNoStats)
+}
+
+func (s *server) handleResetCoreVersion(ctx context.Context, req versionActionRequest) error {
+	return s.cfg.CoreVersions.Reset(ctx, req.AcceptNoStats)
 }
 
 // handleUploadCoreVersion 接收 multipart/form-data：先是文本字段 accept_no_stats（可省略），最后是文件 binary

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeftRight, RefreshCw, Trash2, Undo2, Upload, X } from '@lucide/vue'
+import { ArrowLeftRight, RefreshCw, RotateCcw, Trash2, Undo2, Upload, X } from '@lucide/vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Badge } from '@/components/ui/badge'
@@ -66,6 +66,10 @@ function askSwitch(v: api.InstalledVersion) {
 function askRollback() {
   const p = previous.value
   if (p) ask(t('coreVersions.askRollback'), t('coreVersions.askRollbackText', { version: p.version, source: sourceText(p.source) }), p.v2ray_api, (a) => api.rollbackCore(a))
+}
+// 自带的核心是 make core 编译的、带统计，对话框不必问接受缺统计。
+function askReset() {
+  ask(t('coreVersions.askReset'), t('coreVersions.askResetText'), true, (a) => api.resetCore(a))
 }
 // 隐藏的文件框只用来选文件（不自动上传）：真正的上传在确认之后，由确认对话框发起。
 const fileInput = ref<HTMLInputElement>()
@@ -332,8 +336,12 @@ async function submitSource() {
           </AccordionItem>
         </Accordion>
 
-        <div v-if="managed && previous" class="flex justify-end">
-          <Button type="button" variant="outline" :disabled="busy" @click="askRollback">
+        <div v-if="managed && (previous || view.bundled)" class="flex flex-wrap justify-end gap-2">
+          <Button v-if="view.bundled" type="button" variant="outline" :disabled="busy" @click="askReset">
+            <RotateCcw data-icon="inline-start" />
+            {{ t('coreVersions.resetDefault') }}
+          </Button>
+          <Button v-if="previous" type="button" variant="outline" :disabled="busy" @click="askRollback">
             <Undo2 data-icon="inline-start" />
             {{ t('coreVersions.rollbackTo', { version: previous.version }) }}
           </Button>

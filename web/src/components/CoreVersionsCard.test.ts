@@ -12,11 +12,12 @@ vi.mock('../api/core', () => ({
   installCoreVersion: vi.fn(),
   switchCoreVersion: vi.fn(),
   rollbackCore: vi.fn(),
+  resetCore: vi.fn(),
   uploadCore: vi.fn(),
   deleteCoreVersion: vi.fn(),
 }))
 
-const idle: api.CoreVersions = { custom_path: '', current: '', previous: '', keep: 3, installed: [], op: null, last: null }
+const idle: api.CoreVersions = { custom_path: '', current: '', previous: '', keep: 3, bundled: false, installed: [], op: null, last: null }
 const running: api.CoreVersions = { ...idle, op: { kind: 'upload', target: '', stage: 'verifying', started_at: '2026-11-28T00:00:00Z' } }
 
 let app: App
@@ -51,6 +52,27 @@ async function pick(file: File) {
   await flush()
   return setValue
 }
+
+describe('CoreVersionsCard reset', () => {
+  it('offers restoring the default only with a bundled core, and asks before resetting', async () => {
+    await flush()
+    expect(button('恢复默认')).toBeUndefined()
+
+    app.unmount()
+    vi.mocked(api.getCoreVersions).mockResolvedValue({ ...idle, bundled: true })
+    vi.mocked(api.resetCore).mockResolvedValue(running)
+    app = createApp(CoreVersionsCard).use(i18n)
+    app.mount(el)
+    await flush()
+
+    button('恢复默认')!.click()
+    await flush()
+    expect(api.resetCore).not.toHaveBeenCalled()
+    button('确认')!.click()
+    await flush()
+    expect(api.resetCore).toHaveBeenCalledExactlyOnceWith(false)
+  })
+})
 
 describe('CoreVersionsCard upload', () => {
   async function openUpload() {

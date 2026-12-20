@@ -12,6 +12,7 @@ set -eu
 SERVICE_USER=cantabox
 # 下面几个路径可被环境变量覆盖，只为了能在临时目录里测试；unit 里写死了默认值，生产环境不要改。
 : "${BIN_DIR:=/usr/local/bin}"
+: "${SHARE_DIR:=/usr/local/share/cantabox}"
 : "${STATE_DIR:=/var/lib/cantabox}"
 : "${CONF_DIR:=/etc/cantabox}"
 : "${UNIT_DIR:=/etc/systemd/system}"
@@ -118,7 +119,10 @@ install_binary() {
 	mv -f "$BIN_DIR/.cantabox.new" "$BIN_DIR/cantabox"
 	# 页面上自更新的二进制放在这里，启动时优先于 $BIN_DIR/cantabox；留着它，这次装的就不会生效。
 	rm -rf "$STATE_DIR/selfupdate"
-	if command -v restorecon >/dev/null 2>&1; then restorecon "$BIN_DIR/cantabox" "$UNIT_DIR/cantabox.service" || true; fi
+	# 面板自带的核心每次都换成包里的（面板里"恢复默认"换回的就是它，路径写死在面板里）；数据目录里正在用的核心不动。
+	install -m 0755 "$work/pkg/sing-box" "$SHARE_DIR/.sing-box.new"
+	mv -f "$SHARE_DIR/.sing-box.new" "$SHARE_DIR/sing-box"
+	if command -v restorecon >/dev/null 2>&1; then restorecon "$BIN_DIR/cantabox" "$SHARE_DIR/sing-box" "$UNIT_DIR/cantabox.service" || true; fi
 }
 
 # 数据目录里还没有核心时才放进内置的那个；之后核心的升级与回滚只改数据目录（4.3），重跑脚本不该把它换回旧版本。
@@ -201,7 +205,7 @@ main() {
 	fresh=1
 	[ -e "$STATE_DIR/panel.db" ] && fresh=0
 	ensure_user
-	install -d -m 0755 "$BIN_DIR" "$UNIT_DIR"
+	install -d -m 0755 "$BIN_DIR" "$SHARE_DIR" "$UNIT_DIR"
 	install -m 0644 "$work/pkg/cantabox.service" "$UNIT_DIR/cantabox.service"
 	install_binary
 	seed_state

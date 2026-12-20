@@ -516,8 +516,8 @@ paths:
       tags: [核心版本]
       summary: 已安装的核心版本与后台操作状态
       description: |
-        安装、上传、切换、回滚都在后台进行（返回 202），进度（`op`）与最近一次结果（`last`，只在内存里，面板重启即失）都从这里读，
-        进行中时轮询它即可。`custom_path` 非空表示设置里指定了核心路径，版本管理不接管（安装、上传、切换、回滚都 409 `core_custom_path`）。
+        安装、上传、切换、回滚、恢复默认都在后台进行（返回 202），进度（`op`）与最近一次结果（`last`，只在内存里，面板重启即失）都从这里读，
+        进行中时轮询它即可。`custom_path` 非空表示设置里指定了核心路径，版本管理不接管（安装、上传、切换、回滚、恢复默认都 409 `core_custom_path`）。
       responses:
         '200': { $ref: '#/components/responses/CoreVersions' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -614,6 +614,30 @@ paths:
       tags: [核心版本]
       summary: 回滚到上一个版本
       description: 没有上一个版本时 404 `core_version_not_found`。
+      security:
+        - sessionCookie: []
+      x-session-only: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionAction' }
+      responses:
+        '202': { $ref: '#/components/responses/CoreVersionsAccepted' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/SessionRequired' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/core/versions/reset:
+    post:
+      operationId: resetCoreVersion
+      tags: [核心版本]
+      summary: 恢复默认：换回面板自带的核心
+      description: |
+        把面板自带的核心（镜像与安装包放在 `/usr/local/share/cantabox/sing-box` 的那一份）复制进版本目录并切换过去，流程与失败回滚同上传。
+        `bundled` 为假（没有自带的核心，比如开发环境）时 404 `core_version_not_found`。
       security:
         - sessionCookie: []
       x-session-only: true
@@ -3551,12 +3575,13 @@ components:
         last_error: { type: string }
     CoreVersions:
       type: object
-      required: [custom_path, current, previous, keep, installed, op, last]
+      required: [custom_path, current, previous, keep, bundled, installed, op, last]
       properties:
         custom_path: { type: string, description: '非空：设置里指定了核心路径，版本管理不接管' }
         current: { type: string, description: '当前版本 id' }
         previous: { type: string, description: '上一个版本 id，用于回滚' }
         keep: { type: integer, description: '保留的版本数（含当前与上一个）' }
+        bundled: { type: boolean, description: '有面板自带的核心，可以恢复默认（`POST /core/versions/reset`）' }
         installed:
           type: array
           items: { $ref: '#/components/schemas/InstalledVersion' }
@@ -3566,7 +3591,7 @@ components:
           description: 进行中的后台操作；没有则为 null
           required: [kind, target, stage, started_at]
           properties:
-            kind: { type: string, enum: [install, upload, switch, rollback] }
+            kind: { type: string, enum: [install, upload, switch, rollback, reset] }
             target: { type: string, description: '版本号；上传的核心在认出之前为空' }
             stage: { type: string, enum: [downloading, verifying, switching] }
             started_at: { type: string, format: date-time }
@@ -3576,7 +3601,7 @@ components:
           description: 最近一次操作的结果（只在内存里，面板重启即失）；没有则为 null
           required: [kind, target, id, ok, code, message, started_at, finished_at]
           properties:
-            kind: { type: string, enum: [install, upload, switch, rollback] }
+            kind: { type: string, enum: [install, upload, switch, rollback, reset] }
             target: { type: string }
             id: { type: string, description: '装上或切换到的版本；失败时可能已装上但没切换' }
             ok: { type: boolean }
@@ -3591,7 +3616,7 @@ components:
         id: { type: string, description: '版本 id（版本号加 sha256 前 8 位）' }
         version: { type: string }
         v2ray_api: { type: boolean, description: '带 `with_v2ray_api`，按用户统计流量要它；官方发行版没有' }
-        source: { type: string, description: '来源：`adopted`（面板纳管的旧位置核心）、`upload`，或发行版来源' }
+        source: { type: string, description: '来源：`adopted`（面板纳管的旧位置核心）、`upload`、`bundled`（恢复默认装上的面板自带核心），或发行版来源' }
         installed_at: { type: string, format: date-time }
         size: { type: integer, format: int64 }
     CoreReleaseSource:

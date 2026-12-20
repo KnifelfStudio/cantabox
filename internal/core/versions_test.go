@@ -689,6 +689,40 @@ func TestVersionsOperationsAreExclusive(t *testing.T) {
 	}
 }
 
+// 恢复默认：没有自带的核心时拒绝且不占操作位；有时装进 versions/ 并切换，之后还能回滚。
+func TestVersionsResetToBundled(t *testing.T) {
+	vf := newVersionsFixture(t)
+	ctx := context.Background()
+	vf.prepared()
+	uploaded := vf.upload(fakePackage(t, "1.1.0", "with_v2ray_api"), false).ID
+
+	for _, bundled := range []string{"", filepath.Join(t.TempDir(), "sing-box")} {
+		vf.v.bundled = bundled
+		if err := vf.v.Reset(ctx, false); !errors.Is(err, ErrVersionNotFound) || vf.view().Bundled {
+			t.Fatalf("Reset with bundled %q = %v, bundled %v; want ErrVersionNotFound and false", bundled, err, vf.view().Bundled)
+		}
+	}
+
+	vf.v.bundled = fakeVersionBinary(t, t.TempDir(), "1.2.0", "with_v2ray_api")
+	if !vf.view().Bundled {
+		t.Fatal("view.Bundled = false with a bundled core")
+	}
+	if err := vf.v.Reset(ctx, false); err != nil {
+		t.Fatal(err)
+	}
+	res := vf.wait()
+	if res.Err != nil || res.Kind != OpReset || versionOfID(res.ID) != "1.2.0" {
+		t.Fatalf("reset = %+v", res)
+	}
+	view := vf.view()
+	if view.Current != res.ID || view.Previous != uploaded || view.Installed[0].Source != "bundled" {
+		t.Fatalf("view = %+v, want the bundled 1.2.0 current and 1.1.0 previous", view)
+	}
+	if st := vf.mgr.Status(ctx); st.Version != "1.2.0" {
+		t.Fatalf("status = %+v, want 1.2.0 running", st)
+	}
+}
+
 func TestVersionsCustomBinaryPathIsNotManaged(t *testing.T) {
 	vf := newVersionsFixture(t)
 	ctx := context.Background()

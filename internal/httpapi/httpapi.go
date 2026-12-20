@@ -177,6 +177,7 @@ func (s *server) panel() http.Handler {
 	api.Handle("POST /api/v1/core/versions/install", s.requireSession(s.versionAction(s.handleInstallCoreVersion)))
 	api.Handle("POST /api/v1/core/versions/switch", s.requireSession(s.versionAction(s.handleSwitchCoreVersion)))
 	api.Handle("POST /api/v1/core/versions/rollback", s.requireSession(s.versionAction(s.handleRollbackCoreVersion)))
+	api.Handle("POST /api/v1/core/versions/reset", s.requireSession(s.versionAction(s.handleResetCoreVersion)))
 	api.Handle("DELETE /api/v1/core/versions/{id}", s.requireSession(s.handleDeleteCoreVersion))
 	// 入站：读取、启停、删除令牌也可以用（requireAuth），其中 Reality 私钥对令牌脱敏（见 redactFor）。
 	// 创建和编辑只认登录会话（requireSession）：它们接受证书/私钥文件路径和 Hysteria2 的伪装网址，

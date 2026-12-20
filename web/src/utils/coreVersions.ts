@@ -14,7 +14,7 @@ export function splitVersionId(id: string): { version: string; build: string } {
 
 /** 已安装版本的来源说明。 */
 export function sourceText(source: string): string {
-  if (source === 'upload' || source === 'adopted') return t(`coreVersions.sources.${source}`)
+  if (source === 'upload' || source === 'adopted' || source === 'bundled') return t(`coreVersions.sources.${source}`)
   if (source.startsWith('github:')) return `GitHub ${source.slice('github:'.length)}`
   return source
 }
@@ -33,9 +33,10 @@ export function installBlocker(r: CoreRelease, os: string, arch: string): string
 
 const opName = (kind: VersionOpKind) => tOr(`coreVersions.ops.${kind}`, kind)
 
-/** 进行中的操作的说明，如 "正在下载 1.14.5…"。 */
+/** 进行中的操作的说明，如 "正在下载 1.14.5…"。上传与恢复默认在认出版本号之前没有 target。 */
 export function opProgressText(op: VersionOp): string {
   if (!op.target && op.kind === 'upload') return t(`coreVersions.${op.stage}Upload`)
+  if (!op.target && op.kind === 'reset') return t(`coreVersions.${op.stage}Bundled`)
   return t(`coreVersions.${op.stage}`, { what: op.target })
 }
 

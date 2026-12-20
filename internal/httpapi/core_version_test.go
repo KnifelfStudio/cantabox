@@ -74,6 +74,10 @@ func (f *fakeVersions) Rollback(_ context.Context, accept bool) error {
 	return f.record(fmt.Sprintf("rollback %v", accept))
 }
 
+func (f *fakeVersions) Reset(_ context.Context, accept bool) error {
+	return f.record(fmt.Sprintf("reset %v", accept))
+}
+
 func (f *fakeVersions) Delete(_ context.Context, id string) error { return f.record("delete " + id) }
 
 func (hn *harness) uploadCore(body, contentType string, opts ...reqOpt) *httptest.ResponseRecorder {
@@ -104,6 +108,7 @@ func TestCoreVersionRoutesPermissions(t *testing.T) {
 		{"POST", "/core/versions/install", `{"version":"1.14.5"}`},
 		{"POST", "/core/versions/switch", `{"id":"1.14.5+0123abcd"}`},
 		{"POST", "/core/versions/rollback", `{}`},
+		{"POST", "/core/versions/reset", `{}`},
 		{"PUT", "/core/release-source", `{"repo":"me/core","asset":"x-{version}"}`},
 		{"DELETE", "/core/versions/1.14.5+0123abcd", `{}`},
 	} {
@@ -128,6 +133,7 @@ func TestCoreVersionActions(t *testing.T) {
 		{"/core/versions/install", `{"version":"1.14.5","accept_no_stats":true}`, "install 1.14.5 true"},
 		{"/core/versions/switch", `{"id":"1.14.5+0123abcd"}`, "switch 1.14.5+0123abcd false"},
 		{"/core/versions/rollback", `{}`, "rollback false"},
+		{"/core/versions/reset", `{"accept_no_stats":true}`, "reset true"},
 	} {
 		hn.vers.calls = nil
 		rec := hn.do("POST", apiPath+ep.path, ep.body, withCookie(cookie))

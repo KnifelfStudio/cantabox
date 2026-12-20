@@ -34,7 +34,7 @@ export interface InstalledVersion {
   size: number
 }
 
-export type VersionOpKind = 'install' | 'upload' | 'switch' | 'rollback'
+export type VersionOpKind = 'install' | 'upload' | 'switch' | 'rollback' | 'reset'
 export type VersionOpStage = 'downloading' | 'verifying' | 'switching'
 
 /** 进行中的操作。 */
@@ -67,6 +67,8 @@ export interface CoreVersions {
   previous: string
   /** 保留的版本数（含当前与上一个）。 */
   keep: number
+  /** 有面板自带的核心，可以恢复默认。 */
+  bundled: boolean
   installed: InstalledVersion[]
   op: VersionOp | null
   last: VersionResult | null
@@ -117,6 +119,8 @@ export const installCoreVersion = (version: string, acceptNoStats: boolean) =>
 export const switchCoreVersion = (id: string, acceptNoStats: boolean) =>
   request<CoreVersions>('POST', 'core/versions/switch', { id, accept_no_stats: acceptNoStats })
 export const rollbackCore = (acceptNoStats: boolean) => request<CoreVersions>('POST', 'core/versions/rollback', { accept_no_stats: acceptNoStats })
+/** 恢复默认：换回面板自带的核心。 */
+export const resetCore = (acceptNoStats: boolean) => request<CoreVersions>('POST', 'core/versions/reset', { accept_no_stats: acceptNoStats })
 
 /** 上传自编译的核心（或官方的 tar.gz）。accept_no_stats 字段必须排在文件前面：后端流式读取文件。 */
 export function uploadCore(file: File, acceptNoStats: boolean) {

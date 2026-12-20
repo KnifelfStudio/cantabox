@@ -40,6 +40,7 @@ const (
 	OpUpload   OpKind = "upload"   // 上传的核心，安装并切换
 	OpSwitch   OpKind = "switch"   // 切换到已安装的版本
 	OpRollback OpKind = "rollback" // 切回上一个版本
+	OpReset    OpKind = "reset"    // 换回面板自带的核心
 )
 
 // OpStage 是进行中的操作走到了哪一步。
@@ -76,6 +77,7 @@ type VersionsView struct {
 	Previous   string
 	Installed  []InstalledVersion
 	Keep       int
+	Bundled    bool // 有面板自带的核心，可以恢复默认
 	Op         *Op
 	Last       *OpResult
 }
@@ -97,9 +99,11 @@ type ReleaseList struct {
 }
 
 // VersionsConfig 是 Versions 的依赖。Now 为空时用 time.Now。
+// Bundled 是面板自带的核心（镜像与安装包放的那一份，随面板一起换新），空表示没有，恢复默认就不可用。
 type VersionsConfig struct {
 	Manager *Manager
 	Source  ReleaseSource
+	Bundled string
 	Log     *slog.Logger
 	Now     func() time.Time
 }
@@ -112,6 +116,7 @@ type VersionsConfig struct {
 type Versions struct {
 	m            *Manager
 	src          ReleaseSource
+	bundled      string
 	log          *slog.Logger
 	now          func() time.Time
 	goos, goarch string
@@ -151,7 +156,7 @@ func NewVersions(cfg VersionsConfig) (*Versions, error) {
 		cfg.Now = time.Now
 	}
 	return &Versions{
-		m: cfg.Manager, src: cfg.Source, log: cfg.Log, now: cfg.Now,
+		m: cfg.Manager, src: cfg.Source, bundled: cfg.Bundled, log: cfg.Log, now: cfg.Now,
 		goos: runtime.GOOS, goarch: runtime.GOARCH, keep: defaultKeepVersions,
 		jobs: make(chan job, 1),
 	}, nil
@@ -190,18 +195,10 @@ func (v *Versions) adopt(ctx context.Context) error {
 		return nil
 	}
 	legacy := filepath.Join(v.m.dir, defaultBinaryName)
-	if err := CheckBinaryFile(legacy); errors.Is(err, fs.ErrNotExist) {
+	st, err := v.m.stageFile(legacy)
+	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	} else if err != nil {
-		return fmt.Errorf("adopt %s: %w", legacy, err)
-	}
-	f, err := os.Open(legacy)
-	if err != nil {
-		return fmt.Errorf("adopt %s: %w", legacy, err)
-	}
-	defer f.Close()
-	st, err := v.m.stage(f)
-	if err != nil {
 		return fmt.Errorf("adopt %s: %w", legacy, err)
 	}
 	iv, err := v.m.commit(ctx, st, "adopted", v.now())
@@ -262,7 +259,7 @@ func (v *Versions) List(ctx context.Context) (VersionsView, error) {
 	if !has(prev) {
 		prev = ""
 	}
-	view := VersionsView{CustomPath: custom, Current: cur, Previous: prev, Installed: all, Keep: v.keep}
+	view := VersionsView{CustomPath: custom, Current: cur, Previous: prev, Installed: all, Keep: v.keep, Bundled: v.bundled != "" && fileExists(v.bundled)}
 	v.mu.Lock()
 	if v.op != nil {
 		op := *v.op
@@ -418,6 +415,33 @@ func (v *Versions) Upload(ctx context.Context, r io.Reader, accept bool) error {
 	}
 	return v.start(Op{Kind: OpUpload, Stage: StageVerifying}, prepare, func(ctx context.Context) (string, error) {
 		iv, err := v.m.commit(ctx, st, "upload", v.now())
+		if err != nil {
+			return "", err
+		}
+		return iv.ID, v.switchTo(ctx, iv, accept)
+	})
+}
+
+// Reset 恢复默认：把面板自带的核心复制进 versions/ 并切换过去，与上传走同一条路（同一个二进制装过就沿用已有的目录）。
+// 自带的核心是 make core 自编译的、带统计；万一不带，accept 的含义与上传相同。
+func (v *Versions) Reset(ctx context.Context, accept bool) error {
+	if err := v.requireManaged(ctx); err != nil {
+		return err
+	}
+	if v.bundled == "" {
+		return fmt.Errorf("%w: this panel has no bundled core", ErrVersionNotFound)
+	}
+	var st staged
+	prepare := func() error {
+		var err error
+		st, err = v.m.stageFile(v.bundled)
+		if errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("%w: no bundled core at %s", ErrVersionNotFound, v.bundled)
+		}
+		return err
+	}
+	return v.start(Op{Kind: OpReset, Stage: StageVerifying}, prepare, func(ctx context.Context) (string, error) {
+		iv, err := v.m.commit(ctx, st, "bundled", v.now())
 		if err != nil {
 			return "", err
 		}

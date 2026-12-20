@@ -33,7 +33,7 @@ echo '[Service]' >"$pkg/cantabox.service"
 tar -czf "$t/cantabox-linux-amd64.tar.gz" -C "$pkg" cantabox sing-box cantabox.service
 (cd "$t" && sha256sum cantabox-linux-amd64.tar.gz >cantabox-linux-amd64.tar.gz.sha256)
 
-export BIN_DIR=$t/bin STATE_DIR=$t/state CONF_DIR=$t/etc UNIT_DIR=$t/units
+export BIN_DIR=$t/bin SHARE_DIR=$t/share STATE_DIR=$t/state CONF_DIR=$t/etc UNIT_DIR=$t/units
 run() { sh "$here/install.sh" "$@"; }
 
 # 1. 首次安装
@@ -43,6 +43,7 @@ echo "$out" | grep -q 'password=secret' || fail "credentials not printed: $out"
 [ -x "$BIN_DIR/cantabox" ] || fail "panel binary not executable"
 [ -f "$UNIT_DIR/cantabox.service" ] || fail "unit not installed"
 [ "$(cat "$STATE_DIR/core/sing-box")" = core-bundled ] || fail "bundled core not seeded"
+[ "$(cat "$SHARE_DIR/sing-box")" = core-bundled ] || fail "bundled core not installed for restoring the default"
 grep -q '^#PANEL_LISTEN=' "$CONF_DIR/cantabox.env" || fail "env file not created"
 [ ! -e "$BIN_DIR/.cantabox.new" ] || fail "temp binary left behind"
 case $(ls -ld "$STATE_DIR" | cut -c1-10) in drwx------) ;; *) fail "state dir is not 0700" ;; esac
@@ -54,12 +55,14 @@ echo core-upgraded >"$STATE_DIR/core/sing-box"
 echo 'PANEL_LISTEN=0.0.0.0:9999' >"$CONF_DIR/cantabox.env"
 mkdir -p "$STATE_DIR/selfupdate" && echo panel-self-updated >"$STATE_DIR/selfupdate/cantabox"
 echo panel-v2 >"$pkg/cantabox"
+echo core-bundled-v2 >"$pkg/sing-box"
 tar -czf "$t/v2.tar.gz" -C "$pkg" cantabox sing-box cantabox.service
 out=$(run --tarball "$t/v2.tar.gz" 2>&1) || fail "upgrade: $out"
 [ "$(cat "$BIN_DIR/cantabox")" = panel-v2 ] || fail "panel not upgraded"
 [ ! -e "$STATE_DIR/selfupdate" ] || fail "upgrade kept the self-updated binary, which would shadow the new one"
 [ -e "$STATE_DIR/panel.db" ] || fail "upgrade removed the database"
 [ "$(cat "$STATE_DIR/core/sing-box")" = core-upgraded ] || fail "upgrade overwrote the upgraded core"
+[ "$(cat "$SHARE_DIR/sing-box")" = core-bundled-v2 ] || fail "upgrade did not refresh the bundled core"
 [ "$(cat "$CONF_DIR/cantabox.env")" = 'PANEL_LISTEN=0.0.0.0:9999' ] || fail "upgrade overwrote the env file"
 if echo "$out" | grep -q 'password='; then fail "upgrade printed credentials"; fi
 echo "$out" | grep -q upgraded || fail "upgrade not reported"

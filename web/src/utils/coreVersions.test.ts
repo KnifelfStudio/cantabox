@@ -19,6 +19,7 @@ describe('sourceText', () => {
   it.each([
     ['upload', '上传'],
     ['adopted', '原有核心'],
+    ['bundled', '面板自带'],
     ['github:SagerNet/sing-box', 'GitHub SagerNet/sing-box'],
     ['other', 'other'],
   ])('%s', (source, want) => {
@@ -63,6 +64,7 @@ describe('opProgressText', () => {
   it.each([
     [{ kind: 'install', target: '1.14.5', stage: 'downloading' }, '正在下载 1.14.5…'],
     [{ kind: 'upload', target: '', stage: 'verifying' }, '正在校验上传的核心…'],
+    [{ kind: 'reset', target: '', stage: 'verifying' }, '正在校验面板自带的核心…'],
     [{ kind: 'rollback', target: '1.14.4', stage: 'switching' }, '正在切换到 1.14.4（按新核心生成配置、检查并重启，失败会自动回到原来的版本）…'],
   ] as const)('%o', (op, want) => {
     expect(opProgressText({ ...op, started_at: '' })).toBe(want)

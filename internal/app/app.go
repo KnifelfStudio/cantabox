@@ -148,7 +148,8 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger, level *slog.L
 			log.Error("stop sing-box", "err", err)
 		}
 	}()
-	coreVersions, err := core.NewVersions(core.VersionsConfig{Manager: coreMgr, Source: core.NewGitHub(), Log: log})
+	// 面板自带的核心：镜像（Dockerfile）与安装脚本都放在这里，随面板一起换新，恢复默认就换回它。
+	coreVersions, err := core.NewVersions(core.VersionsConfig{Manager: coreMgr, Source: core.NewGitHub(), Bundled: "/usr/local/share/cantabox/sing-box", Log: log})
 	if err != nil {
 		return fmt.Errorf("core versions: %w", err)
 	}

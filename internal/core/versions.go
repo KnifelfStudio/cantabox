@@ -361,6 +361,19 @@ func (m *Manager) stage(r io.Reader) (staged, error) {
 	return st, nil
 }
 
+// stageFile 暂存 path 处的核心（纳管与恢复默认用），不运行它。文件不在时返回的错误满足 errors.Is(err, fs.ErrNotExist)。
+func (m *Manager) stageFile(path string) (staged, error) {
+	if err := CheckBinaryFile(path); err != nil {
+		return staged{}, err
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return staged{}, err
+	}
+	defer f.Close()
+	return m.stage(f)
+}
+
 // writeBinary 把包里的二进制写到 bin 并返回它的 sha256。
 func writeBinary(bin string, r io.Reader) (sum string, err error) {
 	f, err := os.OpenFile(bin, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o700)
