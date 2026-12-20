@@ -193,18 +193,14 @@ export interface ConnFilterOptions {
 }
 
 /**
- * 下拉框只列此刻连接里出现过的值（选了也没有连接的项不列）。已选的值即使已经没有连接了也留着，
- * 否则下拉框会显示成空白、看不出还在按它筛。入站按名称排，协议与出站按字母排。
+ * 下拉框列出已有的入站、出站（含内置的 direct）与 TCP/UDP，不管此刻有没有连接用到，好预先选着等连接进来。
+ * 已选的值即使已经不在了（入站、出站被删掉）也留着，否则下拉框会显示成空白、看不出还在按它筛。
+ * 入站按名称排，协议与出站按字母排。
  */
-export function connFilterOptions(conns: Connection[], filter: ConnFilter, inboundNames: ReadonlyMap<number, string>): ConnFilterOptions {
-  const inbounds = new Set<number>()
-  const networks = new Set<string>()
-  const outbounds = new Set<string>()
-  for (const c of conns) {
-    inbounds.add(c.inbound_id)
-    networks.add(c.network.toLowerCase())
-    if (c.outbound) outbounds.add(c.outbound)
-  }
+export function connFilterOptions(filter: ConnFilter, inboundNames: ReadonlyMap<number, string>, outboundTags: readonly string[]): ConnFilterOptions {
+  const inbounds = new Set(inboundNames.keys())
+  const networks = new Set(['tcp', 'udp'])
+  const outbounds = new Set(outboundTags)
   if (filter.inboundId !== null) inbounds.add(filter.inboundId)
   if (filter.network !== null) networks.add(filter.network.toLowerCase())
   if (filter.outbound !== null) outbounds.add(filter.outbound)

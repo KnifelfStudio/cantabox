@@ -3,6 +3,7 @@ import { ApiError } from '../api/client'
 import * as api from '../api/connections'
 import { errorText } from '../api/errors'
 import { listInbounds } from '../api/inbounds'
+import { getRouteSettings } from '../api/routeRules'
 import { listUsers } from '../api/users'
 import { emptyConnSeries, pushConnections } from '../utils/connections'
 import { usePolling } from './usePolling'
@@ -11,9 +12,9 @@ import { usePolling } from './usePolling'
 const POLL_MS = 3000
 
 /**
- * 在线连接：定时刷新的连接列表（页面不可见时暂停），用户与入站的名字，断开操作；
- * series 是 TCP/UDP 条数的迷你曲线（只在页面打开期间有）。
- * 只要数量的地方（总览）传 names: false，不去取用户与入站的名字。
+ * 在线连接：定时刷新的连接列表（页面不可见时暂停），用户与入站的名字、出站的 tag（筛选下拉框列的是这些已有的，
+ * 不只是此刻连接里出现的），断开操作；series 是 TCP/UDP 条数的迷你曲线（只在页面打开期间有）。
+ * 只要数量的地方（总览）传 names: false，不去取这些名字。
  */
 export function useConnections({ names = true }: { names?: boolean } = {}) {
   const report = ref<api.ConnectionsReport | null>(null)
@@ -21,21 +22,26 @@ export function useConnections({ names = true }: { names?: boolean } = {}) {
   const loadError = ref('')
   const userNames = ref<ReadonlyMap<number, string>>(new Map())
   const inboundNames = ref<ReadonlyMap<number, string>>(new Map())
+  const outboundTags = ref<string[]>([])
 
-  // 名字只是展示：取不到就显示 #id。列表里出现不认识的 id（页面打开后新建的用户、入站）时重取，每个 id 只试一次，
-  // 免得一个已删除的 id 让每一轮都多发两个请求。
+  // 名字只是展示：取不到就显示 #id。第一轮总要取（下拉框要列出全部入站与出站，没有连接时也是）；之后列表里出现
+  // 不认识的用户、入站、出站（页面打开后新建的）时重取，每个只试一次，免得一个已删除的让每一轮都多发几个请求。
   const tried = new Set<string>()
+  let fetched = false
   async function ensureNames(conns: api.Connection[]) {
     const unknown = conns.flatMap((c) => [
       ...(c.user_id && !userNames.value.has(c.user_id) ? [`u${c.user_id}`] : []),
       ...(c.inbound_id && !inboundNames.value.has(c.inbound_id) ? [`i${c.inbound_id}`] : []),
+      ...(c.outbound && !outboundTags.value.includes(c.outbound) ? [`o${c.outbound}`] : []),
     ])
-    if (!unknown.some((k) => !tried.has(k))) return
+    if (fetched && !unknown.some((k) => !tried.has(k))) return
+    fetched = true
     unknown.forEach((k) => tried.add(k))
     try {
-      const [users, inbounds] = await Promise.all([listUsers(), listInbounds()])
+      const [users, inbounds, route] = await Promise.all([listUsers(), listInbounds(), getRouteSettings()])
       userNames.value = new Map(users.map((u) => [u.id, u.name]))
       inboundNames.value = new Map(inbounds.map((i) => [i.id, i.name]))
+      outboundTags.value = route.outbounds
     } catch {
       /* 见上 */
     }
@@ -79,5 +85,5 @@ export function useConnections({ names = true }: { names?: boolean } = {}) {
     return closed
   }
 
-  return { report, series, loadError, userNames, inboundNames, close, closeUser }
+  return { report, series, loadError, userNames, inboundNames, outboundTags, close, closeUser }
 }

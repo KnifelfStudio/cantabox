@@ -13,6 +13,7 @@ vi.mock('../composables/useConnections', () => ({
     loadError: ref(''),
     userNames: ref(new Map([[1, 'alice'], [2, 'bob']])),
     inboundNames: ref(new Map([[1, 'vless'], [2, 'hy2']])),
+    outboundTags: ref(['direct', 'warp']),
     close: vi.fn(),
     closeUser: vi.fn(),
   }),

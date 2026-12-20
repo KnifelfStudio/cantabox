@@ -40,7 +40,7 @@ const pickClass =
   '-mx-2 -my-1 flex min-w-0 flex-col gap-0.5 rounded-md px-2 py-1 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:bg-primary/10'
 
 const isMobile = useIsMobile()
-const { report, loadError, userNames, inboundNames, close, closeUser } = useConnections()
+const { report, loadError, userNames, inboundNames, outboundTags, close, closeUser } = useConnections()
 
 const all = computed(() => report.value?.connections ?? [])
 const name = (id: number) => userLabel(id, userNames.value)
@@ -52,7 +52,7 @@ const inboundName = (id: number) => inboundLabel(id, inboundNames.value)
 const filter = reactive(emptyConnFilter())
 const filtering = computed(() => isFiltering(filter))
 const matched = computed(() => filterConnections(all.value, filter, { users: userNames.value, inbounds: inboundNames.value }))
-const options = computed(() => connFilterOptions(all.value, filter, inboundNames.value))
+const options = computed(() => connFilterOptions(filter, inboundNames.value, outboundTags.value))
 const summaries = computed(() => summarizeByUser(matched.value))
 function clearFilter() {
   Object.assign(filter, emptyConnFilter())

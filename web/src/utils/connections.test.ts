@@ -219,9 +219,12 @@ describe('isFiltering', () => {
 
 describe('connFilterOptions', () => {
   const names = new Map([[1, 'zeta'], [2, 'alpha']])
-  it('只列出现过的值并排序，已选但已没有连接的值也留着', () => {
-    const conns = [conn({ inbound_id: 1, network: 'TCP', outbound: 'warp' }), conn({ inbound_id: 2, network: 'udp', outbound: 'direct' }), conn({ inbound_id: 2 })]
-    expect(connFilterOptions(conns, emptyConnFilter(), names)).toEqual({ inboundIds: [2, 1], networks: ['tcp', 'udp'], outbounds: ['direct', 'warp'] })
-    expect(connFilterOptions([], { query: '', inboundId: 5, network: 'udp', outbound: 'out-10' }, names)).toEqual({ inboundIds: [5], networks: ['udp'], outbounds: ['out-10'] })
+  it('列出已有的入站、出站与 TCP/UDP 并排序，已选但已不在的值也留着', () => {
+    expect(connFilterOptions(emptyConnFilter(), names, ['direct', 'warp', 'out-10', 'out-2'])).toEqual({
+      inboundIds: [2, 1],
+      networks: ['tcp', 'udp'],
+      outbounds: ['direct', 'out-2', 'out-10', 'warp'],
+    })
+    expect(connFilterOptions({ query: '', inboundId: 5, network: 'UDP', outbound: 'gone' }, new Map(), [])).toEqual({ inboundIds: [5], networks: ['tcp', 'udp'], outbounds: ['gone'] })
   })
 })
