@@ -234,7 +234,7 @@ func groups(t *testing.T, cfg map[string]any) map[string]group {
 	return out
 }
 
-// 策略组、节点名与规则骨架，以及没有节点时的配置。三个组：PROXY（select：AUTO、FALLBACK、节点）、AUTO（url-test：FALLBACK、节点）
+// 策略组、节点名与规则骨架，以及没有节点时的配置。三个组：PROXY（select：AUTO、FALLBACK、节点）、AUTO（url-test：节点）
 // 与 FALLBACK（fallback：节点）；
 // 这里没有缓存任何规则集，规则只剩表里不依赖规则集的几行。
 func TestClashGroupsAndRules(t *testing.T) {
@@ -276,8 +276,8 @@ func TestClashGroupsAndRules(t *testing.T) {
 				t.Errorf("PROXY = %+v, want select of %v", g["PROXY"], tt.selectors)
 			}
 			if len(tt.nodes) > 0 {
-				if a := g["AUTO"]; a.Type != "url-test" || len(a.Proxies) != tt.count+1 || a.Proxies[0] != "FALLBACK" {
-					t.Errorf("AUTO = %+v, want url-test of FALLBACK and the %d nodes", a, tt.count)
+				if a := g["AUTO"]; a.Type != "url-test" || len(a.Proxies) != tt.count || !reflect.DeepEqual(a.Proxies, tt.selectors[2:]) {
+					t.Errorf("AUTO = %+v, want url-test of the %d nodes", a, tt.count)
 				}
 				if f := g["FALLBACK"]; f.Type != "fallback" || !reflect.DeepEqual(f.Proxies, tt.selectors[2:]) {
 					t.Errorf("FALLBACK = %+v, want fallback of the nodes", f)
@@ -412,7 +412,7 @@ func TestClashTable(t *testing.T) {
 		}
 	}
 	g := groups(t, cfg)
-	if !reflect.DeepEqual(g["PROXY"].Proxies, []string{"AUTO", "FALLBACK", "hk"}) || g["PROXY"].Type != "select" || g["AUTO"].Type != "url-test" || !reflect.DeepEqual(g["AUTO"].Proxies, []string{"FALLBACK", "hk"}) {
+	if !reflect.DeepEqual(g["PROXY"].Proxies, []string{"AUTO", "FALLBACK", "hk"}) || g["PROXY"].Type != "select" || g["AUTO"].Type != "url-test" || !reflect.DeepEqual(g["AUTO"].Proxies, []string{"hk"}) {
 		t.Errorf("proxy groups = %+v", g)
 	}
 }

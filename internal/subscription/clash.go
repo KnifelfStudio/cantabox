@@ -16,7 +16,7 @@ import (
 // 字段名以 mihomo 官方文档（wiki.metacubex.one 的 config/proxies）为准，七种协议里它不支持 Naive，
 // 也不能连没有 TLS 的 Trojan（Trojan 在 mihomo 里强制 TLS）；这些节点由 Unsupported 报告、Service 跳过。
 //
-// 骨架是三个策略组：PROXY（选择组：AUTO、FALLBACK、全部节点）、AUTO（自动测速：FALLBACK、全部节点）与
+// 骨架是三个策略组：PROXY（选择组：AUTO、FALLBACK、全部节点）、AUTO（自动测速：全部节点）与
 // FALLBACK（故障转移：全部节点，按顺序用第一个可用的）。sing-box 没有故障转移类型的出站，那边仍只有 proxy 与 auto。
 // 规则照分流表（Profile.Table；默认表 rules.Table 取自 Loyalsoldier/clash-rules 的白名单模式）写，见 clashTableRules。
 type clash struct{}
@@ -186,7 +186,7 @@ func (clash) Render(p Profile) ([]byte, error) {
 	} else {
 		cfg.Groups = []clashGroup{
 			{Name: clashSelect, Type: "select", Proxies: append([]string{clashAuto, clashFallback}, tags...)},
-			{Name: clashAuto, Type: "url-test", Proxies: append([]string{clashFallback}, tags...), URL: clashTest, Interval: 300},
+			{Name: clashAuto, Type: "url-test", Proxies: tags, URL: clashTest, Interval: 300},
 			{Name: clashFallback, Type: "fallback", Proxies: tags, URL: clashTest, Interval: 300},
 		}
 		cfg.Rules, cfg.RuleProviders = clashTableRules(p.Custom, p.Table, p.RuleSets)
