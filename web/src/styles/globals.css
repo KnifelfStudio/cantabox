@@ -54,7 +54,8 @@
    - 灰阶由 zinc 调出，色相拉到 280（aurora 蓝 264 与紫 315 之间）并加一点彩度：进门前后底色是同一种偏紫的黑/白。
    - primary 是 aurora 的蓝（色相 268）：按钮、开关、焦点环、当前菜单项、info 提示都跟着变。
      亮色用深蓝配白字；暗色用浅蓝配深字（深蓝在暗底上做文字对比度不够 4.5，tone.ts 的 info 文字要用它）。
-   各组前景/背景的对比度都核过 ≥4.5，改色值时要重新核对。 */
+   各组前景/背景的对比度都核过 ≥4.5（含 muted-foreground 落在 muted、sidebar-accent 和登录页毛玻璃上），改色值时要重新核对。
+   --field-border：输入类控件的边界，相对卡片、页面底色与登录页毛玻璃都要 ≥3:1（WCAG 1.4.11），见下面「输入类控件的边界」。 */
 :root {
     --background: oklch(1 0 0);
     --foreground: oklch(0.15 0.02 280);
@@ -67,19 +68,20 @@
     --secondary: oklch(0.965 0.008 280);
     --secondary-foreground: oklch(0.21 0.02 280);
     --muted: oklch(0.965 0.008 280);
-    --muted-foreground: oklch(0.55 0.025 280);
+    --muted-foreground: oklch(0.52 0.025 280);
     --accent: oklch(0.965 0.008 280);
     --accent-foreground: oklch(0.21 0.02 280);
     --destructive: oklch(0.577 0.245 27.325);
     --border: oklch(0.92 0.01 280);
     --input: oklch(0.92 0.01 280);
+    --field-border: oklch(0.62 0.02 280);
     --ring: oklch(0.62 0.17 268);
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
+    --radius: 0.5rem;
     --sidebar: oklch(0.982 0.006 280);
     --sidebar-foreground: oklch(0.15 0.02 280);
     --sidebar-primary: var(--primary);
@@ -112,6 +114,7 @@
     --destructive: oklch(0.704 0.191 22.216);
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
+    --field-border: oklch(1 0 0 / 35%);
     --ring: oklch(0.62 0.17 268);
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
@@ -177,8 +180,19 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
     }
+  /* Tailwind v4 去掉了按钮的手形光标，shadcn 也没补：能点的控件都给手形。写在 base 层，cursor-grab 之类的工具类仍能盖过。 */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='tab']:not([aria-disabled='true']),
+  [role='switch']:not([aria-disabled='true']),
+  [role='checkbox']:not([aria-disabled='true']),
+  [role='radio']:not([aria-disabled='true']),
+  [role='menuitem']:not([data-disabled]),
+  [role='option']:not([data-disabled]) {
+    cursor: pointer;
+  }
   body {
     @apply bg-background text-foreground;
     /* antialiased：macOS 上浅字深底的灰度渲染，比默认的次像素渲染更细；以暗色为主的界面靠它保持字重不发粗。 */
@@ -200,3 +214,49 @@ body:has([data-diag-dock]) [data-slot='dialog-content'] {
 [data-diag-dock] {
   pointer-events: auto;
 }
+
+/* 手机宽度下（< 768px，与 useIsMobile 一致）把小图标按钮的点按区扩到至少 44×44px，按钮看起来大小不变。
+   扩出来的是 ::after，所以不能用在自带 ::after 的元素上（官方 Switch）。32px 的按钮四周各扩 6px，
+   相邻两个按钮之间要留 ≥12px（gap-3），开关（向两侧扩 12px）和它之间要留 ≥18px，点按区才不互相盖住。 */
+@utility touch-hit {
+  @media (width < 48rem) {
+    position: relative;
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      translate: -50% -50%;
+    }
+  }
+}
+
+/* 以下几条写在层外：生成组件（components/ui/，不手改）用工具类写了 border-transparent、ring-ring/50、outline-none，
+   只有层外的规则盖得过它们。各条都避开了聚焦与出错状态，那时仍用组件自己的边框和颜色。 */
+
+/* 输入类控件的边界：Luma 只给一层很淡的底色、不描边，相对卡片只有约 1.1～1.2:1，低视力用户找不到输入框。 */
+:is([data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger'], [data-slot='native-select'], [data-slot='input-group']):not(
+    :focus-visible,
+    :has(:focus-visible),
+    [aria-invalid='true'],
+    :has([aria-invalid='true'])
+  ) {
+  border-color: var(--field-border);
+}
+
+/* 焦点环：生成组件用半透明的 ring-ring/50、/30，相对底色只有约 2:1，看不清焦点在哪。
+   只把环的颜色换成实色 --ring（亮色 ≥3.4、暗色 ≥4.7），粗细与形状不变；出错时保留组件的红色环。 */
+:focus-visible:not([aria-invalid='true']),
+[data-slot='input-group']:has(:focus-visible):not(:has([aria-invalid='true'])) {
+  --tw-ring-color: var(--ring);
+}
+
+/* 标签页内容区：reka 让它能被 Tab 聚焦（里面没有可聚焦元素时键盘才进得去），生成组件却写了 outline-none。 */
+[data-slot='tabs-content']:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-md);
+}
+

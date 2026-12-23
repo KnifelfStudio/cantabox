@@ -29,9 +29,8 @@ const numberClass = computed(() => (usageLevel(props.percent) === 'normal' ? '' 
   <Card>
     <CardContent class="flex flex-col">
       <div class="flex items-center gap-2 text-sm text-muted-foreground">
-        <span class="flex size-7 items-center justify-center rounded-lg bg-current/12 ring-1 ring-current/20 ring-inset" :class="toneClass">
-          <component :is="icon" class="size-4" aria-hidden="true" />
-        </span>
+        <!-- 图标直接用用量的语义色，不再垫一块彩色圆角底：三块磁贴一样的"色块 + 图标"是模板味，颜色本身已经够提示用量高低 -->
+        <component :is="icon" class="size-4 shrink-0" :class="toneClass" aria-hidden="true" />
         {{ label }}
       </div>
       <div v-if="failed" class="mt-2 text-sm text-muted-foreground">{{ t('server.readFailed') }}</div>

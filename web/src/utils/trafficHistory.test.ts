@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { setLocale } from '../i18n'
 import type { TrafficHistory } from '../api/traffic'
-import { axisTicks, bucketLabel, bucketTotals, buildSegments, labelIndexes, MAX_USER_SEGMENTS, niceMax, stackedAreas } from './trafficHistory'
+import { axisTicks, bucketLabel, bucketTotals, buildSegments, labelIndexes, MAX_USER_SEGMENTS, niceMax, stackedAreas, stepBucket } from './trafficHistory'
 
 const MB = 1024 ** 2
 const GB = 1024 ** 3
@@ -154,5 +154,22 @@ describe('bucketLabel', () => {
   it('按天去掉年份，按月原样', () => {
     expect(bucketLabel('2026-11-22', 'day')).toBe('11-22')
     expect(bucketLabel('2026-11', 'month')).toBe('2026-11')
+  })
+})
+
+describe('stepBucket', () => {
+  it.each([
+    ['ArrowRight', null, 5, 0],
+    ['ArrowLeft', null, 5, 4],
+    ['ArrowRight', 2, 5, 3],
+    ['ArrowRight', 4, 5, 4],
+    ['ArrowLeft', 0, 5, 0],
+    ['Home', 3, 5, 0],
+    ['End', 1, 5, 4],
+    ['Escape', 2, 5, null],
+    ['Tab', 2, 5, undefined],
+    ['ArrowRight', null, 0, undefined],
+  ] as const)('%s from %s of %i → %s', (key, current, n, want) => {
+    expect(stepBucket(key, current, n)).toBe(want)
   })
 })

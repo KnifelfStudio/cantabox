@@ -12,7 +12,7 @@ defineEmits<{ disconnect: [] }>()
 <template>
   <DropdownMenu>
     <DropdownMenuTrigger as-child>
-      <Button type="button" variant="ghost" size="icon-sm" :disabled="disabled" :aria-label="t('users.moreName', { name })" :title="t('users.moreName', { name })">
+      <Button type="button" variant="ghost" size="icon-sm" class="touch-hit" :disabled="disabled" :aria-label="t('users.moreName', { name })" :title="t('users.moreName', { name })">
         <Ellipsis />
       </Button>
     </DropdownMenuTrigger>

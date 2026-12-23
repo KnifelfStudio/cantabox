@@ -16,6 +16,7 @@ import {
   niceMax,
   RANGES,
   stackedAreas,
+  stepBucket,
   type Dimension,
 } from '../utils/trafficHistory'
 import Notice from './Notice.vue'
@@ -55,6 +56,14 @@ const shown = computed(() =>
     value: active.value === null ? rangeTotals.value[i] : (s.values[active.value] ?? 0),
   })),
 )
+// 键盘看明细：图能被 Tab 聚焦，方向键挑桶；明细那行是 aria-live，读屏会念出新选中的桶。离开时回到合计，同鼠标移开。
+function onChartKey(e: KeyboardEvent) {
+  const next = stepBucket(e.key, active.value, buckets.value.length)
+  if (next === undefined) return
+  e.preventDefault()
+  active.value = next
+}
+
 const heading = computed(() => (active.value === null ? t('traffic.total') : (buckets.value[active.value] ?? '')))
 
 const summary = computed(
@@ -80,7 +89,7 @@ const labelClass = (i: number) => (i === 0 ? 'left-0' : i === buckets.value.leng
       <div v-if="history" :class="stale && 'opacity-50'">
         <p v-if="max === 0" class="py-8 text-center text-sm text-muted-foreground">{{ t('traffic.empty') }}</p>
         <template v-else>
-          <!-- 悬停/点按某一列看它的明细；平时显示合计。图本身对读屏软件是一张图，数字在下面的文字里。 -->
+          <!-- 悬停/点按某一列（或聚焦图后按方向键）看它的明细；平时显示合计。图本身对读屏软件是一张图，数字在下面的文字里。 -->
           <div class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1" aria-live="polite">
             <span class="min-w-20 text-muted-foreground tabular-nums">{{ heading }}</span>
             <span v-for="s in shown" :key="s.key" class="inline-flex items-center gap-2">
@@ -89,7 +98,14 @@ const labelClass = (i: number) => (i === 0 ? 'left-0' : i === buckets.value.leng
             </span>
           </div>
 
-          <div class="flex" role="img" :aria-label="summary">
+          <div
+            class="flex rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring"
+            role="img"
+            tabindex="0"
+            :aria-label="summary"
+            @keydown="onChartKey"
+            @blur="active = null"
+          >
             <div class="flex h-40 min-w-18 shrink-0 flex-col justify-between pr-2 text-right text-xs text-muted-foreground tabular-nums">
               <span v-for="(tick, i) in ticks" :key="i">{{ tick }}</span>
             </div>

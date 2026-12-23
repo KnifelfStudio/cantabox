@@ -280,6 +280,7 @@ async function submitDelete() {
                     type="button"
                     variant="ghost"
                     size="icon-xs"
+                    class="touch-hit"
                     :aria-expanded="isExpanded(inb)"
                     :aria-controls="isExpanded(inb) ? detailId(inb) : undefined"
                     :aria-label="t('inbounds.expandName', { name: inb.name })"
@@ -288,7 +289,7 @@ async function submitDelete() {
                     <ChevronRight class="transition-transform" :class="isExpanded(inb) && 'rotate-90'" />
                   </Button>
                   <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1" :class="!inb.enabled && 'opacity-50'">
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1" :class="!inb.enabled && 'text-muted-foreground'">
                       <span class="font-medium wrap-anywhere">{{ inb.name }}</span>
                       <StatusTag v-if="healthOf(inb)" :tone="stateChip(healthOf(inb)!.state).color" :title="healthDetail(healthOf(inb)!)">{{ stateChip(healthOf(inb)!.state).text }}</StatusTag>
                     </div>
@@ -298,13 +299,15 @@ async function submitDelete() {
                     </div>
                   </div>
                 </div>
-                <!-- gap-3：官方 Switch 用 ::after 把点击区向两侧外扩 12px，与下移按钮之间要留够，免得点按钮变成点开关 -->
-                <div class="flex items-center gap-3">
-                  <div class="flex items-center gap-1">
+                <!-- gap-5：官方 Switch 用 ::after 把点击区向两侧外扩 12px，下移按钮的 touch-hit 又向右扩 6px，要留够 18px，免得点按钮变成点开关。
+                     上移、下移之间 gap-3：两边各扩 6px，正好不重叠。 -->
+                <div class="flex items-center gap-5">
+                  <div class="flex items-center gap-3">
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon-sm"
+                      class="touch-hit"
                       :disabled="!canReorder || i === 0"
                       :aria-label="t('inbounds.moveUp', { name: inb.name })"
                       :title="filtered ? t('inbounds.dragFiltered') : t('inbounds.moveUp', { name: inb.name })"
@@ -316,6 +319,7 @@ async function submitDelete() {
                       type="button"
                       variant="ghost"
                       size="icon-sm"
+                      class="touch-hit"
                       :disabled="!canReorder || i === rows.length - 1"
                       :aria-label="t('inbounds.moveDown', { name: inb.name })"
                       :title="filtered ? t('inbounds.dragFiltered') : t('inbounds.moveDown', { name: inb.name })"
@@ -389,7 +393,7 @@ async function submitDelete() {
                     </Button>
                   </TableCell>
                   <TableCell><EnableSwitch v-bind="actionProps(inb)" @toggle="toggle(inb, $event)" /></TableCell>
-                  <TableCell class="font-medium whitespace-normal wrap-anywhere" :class="!inb.enabled && 'opacity-50'">{{ inb.name }}</TableCell>
+                  <TableCell class="font-medium whitespace-normal wrap-anywhere" :class="!inb.enabled && 'text-muted-foreground'">{{ inb.name }}</TableCell>
                   <!-- 分享链接与订阅里客户端连的地址：入站自己的节点地址，没填用全局的 -->
                   <TableCell class="whitespace-normal wrap-anywhere">
                     <span v-if="inboundHost(inb, nodeHost)">{{ inboundHost(inb, nodeHost) }}</span>

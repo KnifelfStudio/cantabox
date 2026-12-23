@@ -45,7 +45,7 @@ const codeClass = 'rounded bg-foreground/10 px-1 py-0.5 font-mono text-xs break-
           <span v-else-if="!report.available">{{ reasonText(report.reason) }}</span>
           <template v-else>
             <span>{{ summaryText(report) }}</span>
-            <span v-if="report.checked_at" class="opacity-70">{{ t('health.checkedAt', { time: formatDateTime(report.checked_at) }) }}</span>
+            <span v-if="report.checked_at" class="text-xs">{{ t('health.checkedAt', { time: formatDateTime(report.checked_at) }) }}</span>
           </template>
           <span class="ml-auto flex flex-wrap items-center gap-1">
             <Button type="button" variant="ghost" size="sm" :disabled="checking" @click="$emit('recheck')">
@@ -59,10 +59,11 @@ const codeClass = 'rounded bg-foreground/10 px-1 py-0.5 font-mono text-xs break-
           </span>
         </div>
 
+        <!-- 主次靠字重和字号分（标题加粗、检测时间小一号），不用半透明：提示条的语义色再打七折，对比度只剩 3:1 左右 -->
         <ul v-if="bad.length" class="flex flex-col gap-2">
           <li v-for="i in bad" :key="i.inbound_id">
-            <div>{{ t('health.itemTitle', { name: i.name, network: i.network.toUpperCase(), port: i.port }) }}</div>
-            <div class="opacity-70">{{ healthDetail(i) }}</div>
+            <div class="font-medium">{{ t('health.itemTitle', { name: i.name, network: i.network.toUpperCase(), port: i.port }) }}</div>
+            <div>{{ healthDetail(i) }}</div>
           </li>
         </ul>
 

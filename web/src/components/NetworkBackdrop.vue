@@ -3,7 +3,7 @@
 // 距离近的节点连线、线随距离渐隐；不时有光点沿连线跑过（对应流量）；鼠标是一个会和附近节点连线的节点。
 // calm：只漂移，没有光点与鼠标连线——后台是干活的地方，背景不该跟着鼠标动、也不该抢数据的眼。
 // 颜色取自主题令牌（--aurora-*、--foreground），切换亮暗主题时重新读取。
-// 偏好减弱动效时只画一帧静态图。
+// 偏好减弱动效时只画一帧静态图；滚出视野时停帧。
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 const props = defineProps<{ calm?: boolean }>()
@@ -202,9 +202,25 @@ function run(el: HTMLCanvasElement, ctx: CanvasRenderingContext2D): () => void {
     last = performance.now()
     raf = requestAnimationFrame(frame)
   }
+  // 画布滚出视野就停帧，回来接着画（后台那张只铺在内容区顶部，往下翻就看不见了；浏览器只在标签页隐藏时才停 rAF）。
+  // 回来时重设 last，节点从停下的位置接着漂，看起来和一直在画一样。
+  const io =
+    reduceMotion || typeof IntersectionObserver === 'undefined'
+      ? null
+      : new IntersectionObserver(([entry]) => {
+          if (!entry.isIntersecting) {
+            cancelAnimationFrame(raf)
+            raf = 0
+          } else if (!raf) {
+            last = performance.now()
+            raf = requestAnimationFrame(frame)
+          }
+        })
+  io?.observe(el)
 
   return () => {
     cancelAnimationFrame(raf)
+    io?.disconnect()
     ro?.disconnect()
     mo.disconnect()
     window.removeEventListener('pointermove', onMove)

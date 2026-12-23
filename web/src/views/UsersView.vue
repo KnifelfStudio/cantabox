@@ -280,7 +280,7 @@ async function submitDisconnect() {
             <li v-for="u in pageRows" :key="u.id" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
               <div class="flex min-w-0 flex-1 basis-52 flex-col gap-0.5">
                 <UserNameCell :user="u" :online="isOnline(u)" />
-                <div class="text-sm text-muted-foreground" :class="!u.enabled && 'opacity-50'">{{ summarizeUser(u) }}</div>
+                <div class="text-sm text-muted-foreground">{{ summarizeUser(u) }}</div>
               </div>
               <RowActions v-bind="actionProps(u)" share @toggle="toggle(u, $event)" @share="openShare(u)" @edit="openEdit(u)" @delete="askDelete(u)">
                 <template #extra>
@@ -313,12 +313,12 @@ async function submitDisconnect() {
                 </TableCell>
                 <TableCell>
                   <!-- 重置日不单占一列，悬停在流量上看 -->
-                  <div class="flex flex-col gap-1.5" :class="!u.enabled && 'opacity-50'" :title="resetText(u)">
+                  <div class="flex flex-col gap-1.5" :class="!u.enabled && 'text-muted-foreground [&_[data-slot=progress]]:opacity-50'" :title="resetText(u)">
                     <span class="tabular-nums">{{ formatBytes(u.used_bytes) }} / {{ u.quota_bytes > 0 ? formatBytes(u.quota_bytes) : '∞' }}</span>
                     <Progress v-if="usageBar(u)" :model-value="usageBar(u)!.percent" :indicator-class="usageBar(u)!.indicatorClass" :aria-label="t('users.columns.usage')" />
                   </div>
                 </TableCell>
-                <TableCell :class="!u.enabled && 'opacity-50'">{{ expiryText(u) }}</TableCell>
+                <TableCell :class="!u.enabled && 'text-muted-foreground'">{{ expiryText(u) }}</TableCell>
                 <!-- 操作列右对齐，右内边距收到 pr-0.5：图标比按钮边缘缩进 6px，与右对齐的表头文字大致齐 -->
                 <TableCell class="pr-0.5">
                   <RowActions v-bind="actionProps(u)" class="justify-end" :with-switch="false" share @share="openShare(u)" @edit="openEdit(u)" @delete="askDelete(u)">

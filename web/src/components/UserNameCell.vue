@@ -14,7 +14,8 @@ defineProps<{ user: User; online: boolean | null }>()
 </script>
 
 <template>
-  <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1" :class="!user.enabled && 'opacity-50'">
+  <!-- 停用的用户：名字换成次要文字色，不整行半透明。半透明叠在次要文字上只剩约 2:1，停用的也得读得清；入站、规则列表同样处理。 -->
+  <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1" :class="!user.enabled && 'text-muted-foreground'">
     <Tooltip v-if="online">
       <TooltipTrigger as-child>
         <!-- 小圆点只有 8px，悬停提示靠外面这一圈（p-1，再用负外边距抵掉）把可点范围撑大。 -->

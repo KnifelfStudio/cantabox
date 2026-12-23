@@ -82,7 +82,8 @@ const validity = computed(() => (props.data ? [expiryText(props.data), resetText
             <div class="flex flex-col gap-3">
               <p class="text-sm text-muted-foreground">{{ t('subPage.hint') }}</p>
               <ToggleGroup type="single" variant="outline" size="sm" :spacing="1" class="flex-wrap" :model-value="format" :aria-label="t('share.formatLabel')" @update:model-value="pick">
-                <ToggleGroupItem v-for="o in formats" :key="o.value" :value="o.value">{{ o.label }}</ToggleGroupItem>
+                <!-- 订阅页多半在手机上打开：touch-hit 把 32px 高的按钮点按区撑到 44px，外观不变 -->
+                <ToggleGroupItem v-for="o in formats" :key="o.value" :value="o.value" class="touch-hit">{{ o.label }}</ToggleGroupItem>
               </ToggleGroup>
               <code class="rounded-md bg-muted px-2 py-1.5 font-mono text-sm break-all">{{ shownUrl }}</code>
               <QrPanel :value="shownUrl" :remark="`${data.name} — ${formatName}`" :label="t('share.subQr', { name: data.name, format: formatName })" />

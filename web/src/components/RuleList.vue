@@ -58,7 +58,7 @@ const label = (r: T, i: number) => name(r, i) + (r.enabled ? '' : t('routing.dis
     >
       <!-- 触屏不支持 HTML5 拖放，手柄在手机宽度下是个骗人的提示：那里改用 ⋮ 菜单里的上移、下移 -->
       <GripVertical v-if="!mobile" class="size-4 shrink-0 cursor-grab text-muted-foreground" />
-      <div class="flex min-w-0 flex-1 flex-col gap-0.5" :class="!r.enabled && 'opacity-50'">
+      <div class="flex min-w-0 flex-1 flex-col gap-0.5" :class="!r.enabled && 'text-muted-foreground'">
         <div class="font-medium wrap-anywhere">{{ label(r, i) }}</div>
         <div class="text-sm text-muted-foreground wrap-anywhere">{{ subtitle(r) }}</div>
         <!-- 手机宽度：行内放不下下拉，换到说明下面，说明才有地方 -->
@@ -86,11 +86,12 @@ const label = (r: T, i: number) => name(r, i) + (r.enabled ? '' : t('routing.dis
           <slot name="extra" :rule="r" />
           <RowActions :name="name(r, i)" :enabled="r.enabled" :loading="false" :disabled="busy" :with-edit="editable" @toggle="emit('toggle', r, $event)" @edit="emit('edit', r)" @delete="emit('delete', r)" />
         </template>
+        <!-- mr-3.5：开关向两侧扩 12px，⋮ 按钮的 touch-hit 向左扩 6px，gap 4px + 14px 正好让出 18px -->
         <div v-else class="flex items-center gap-1">
-          <EnableSwitch class="mr-2" :name="name(r, i)" :enabled="r.enabled" :loading="false" :disabled="busy" @toggle="emit('toggle', r, $event)" />
+          <EnableSwitch class="mr-3.5" :name="name(r, i)" :enabled="r.enabled" :loading="false" :disabled="busy" @toggle="emit('toggle', r, $event)" />
           <DropdownMenu>
             <DropdownMenuTrigger as-child>
-              <Button type="button" variant="ghost" size="icon-sm" :disabled="busy" :aria-label="t('routing.list.actions', { n: i + 1 })" :title="t('routing.list.actions', { n: i + 1 })">
+              <Button type="button" variant="ghost" size="icon-sm" class="touch-hit" :disabled="busy" :aria-label="t('routing.list.actions', { n: i + 1 })" :title="t('routing.list.actions', { n: i + 1 })">
                 <Ellipsis />
               </Button>
             </DropdownMenuTrigger>
@@ -106,7 +107,8 @@ const label = (r: T, i: number) => name(r, i) + (r.enabled ? '' : t('routing.dis
     </li>
     <li class="flex items-center gap-2 py-3 last:pb-0" :class="mobile && 'flex-wrap'">
       <ArrowRight class="size-4 shrink-0 text-muted-foreground" />
-      <div class="flex min-w-0 flex-1 flex-col gap-0.5 opacity-70">
+      <!-- 兜底行与规则行区分开靠次要文字色，不靠半透明：70% 透明度叠在说明文字上不到 3:1 -->
+      <div class="flex min-w-0 flex-1 flex-col gap-0.5 text-muted-foreground">
         <div class="font-medium wrap-anywhere">{{ t('routing.list.noMatch') }}</div>
         <div class="text-sm text-muted-foreground wrap-anywhere">{{ fallback }}</div>
       </div>

@@ -115,3 +115,25 @@ export function labelIndexes(n: number, want = 5): Set<number> {
 export function bucketLabel(bucket: string, unit: TrafficHistory['unit']): string {
   return unit === 'day' ? bucket.slice(5) : bucket
 }
+
+/**
+ * 键盘在图上挑桶：左右方向键逐个挪，Home/End 到头尾，Esc 回到合计。还没选中时按左从最后一个开始、按右从第一个开始。
+ * 返回新的选中下标（null 表示看合计）；不是这几个键返回 undefined，交还给浏览器（Tab 等照常）。
+ */
+export function stepBucket(key: string, current: number | null, n: number): number | null | undefined {
+  if (n <= 0) return undefined
+  switch (key) {
+    case 'ArrowLeft':
+      return current === null ? n - 1 : Math.max(0, current - 1)
+    case 'ArrowRight':
+      return current === null ? 0 : Math.min(n - 1, current + 1)
+    case 'Home':
+      return 0
+    case 'End':
+      return n - 1
+    case 'Escape':
+      return null
+    default:
+      return undefined
+  }
+}

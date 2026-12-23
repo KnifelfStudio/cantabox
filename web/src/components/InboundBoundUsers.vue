@@ -15,7 +15,7 @@ defineProps<{ users: User[] | null; failed: boolean }>()
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
     <span class="text-muted-foreground">{{ t('inbounds.boundUsers') }}{{ t('common.colon') }}</span>
     <template v-if="users">
-      <span v-for="u in users" :key="u.id" class="inline-flex items-center gap-2" :class="!u.enabled && 'opacity-50'">
+      <span v-for="u in users" :key="u.id" class="inline-flex items-center gap-2" :class="!u.enabled && 'text-muted-foreground'">
         <span class="font-medium wrap-anywhere">{{ u.name }}</span>
         <StatusTag :tone="stateTag(u.state).color">{{ stateTag(u.state).text }}</StatusTag>
       </span>
