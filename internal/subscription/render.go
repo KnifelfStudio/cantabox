@@ -40,13 +40,16 @@ const (
 	formatSingBox format = "sing-box"
 	formatClash   format = "clash"
 	formatV2Ray   format = "v2ray"
+	// formatCantaBox 是 CantaBox 桌面客户端的超集格式。
+	formatCantaBox format = "cantabox"
 )
 
-// renderers 一种格式一条。只做 sing-box（2.2）、Clash Meta（2.3）与只有节点链接的 v2ray 三种；选哪种见 pickFormat（detect.go）。
+// renderers 一种格式一条。只做 sing-box（2.2）、Clash Meta（2.3）、只有节点链接的 v2ray 与自家桌面客户端的 CantaBox 四种；选哪种见 pickFormat（detect.go）。
 var renderers = map[format]Renderer{
-	formatSingBox: singBox{},
-	formatClash:   clash{},
-	formatV2Ray:   v2ray{},
+	formatSingBox:  singBox{},
+	formatClash:    clash{},
+	formatV2Ray:    v2ray{},
+	formatCantaBox: cantaBox{},
 }
 
 // uniqueTags 给每个节点一个在配置里不重复的名字，客户端界面上显示的就是它。入站名称本身不重复，

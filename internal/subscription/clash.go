@@ -93,6 +93,18 @@ type clashProxy struct {
 	ObfsPassword         string `yaml:"obfs-password,omitempty"`
 	CongestionController string `yaml:"congestion-controller,omitempty"`
 	ReduceRTT            bool   `yaml:"reduce-rtt,omitempty"`
+
+	// 只有超集格式用到（cantaBoxNaive、cantaBoxSnell）。
+	Username string     `yaml:"username,omitempty"`
+	PSK      string     `yaml:"psk,omitempty"`
+	Userkey  string     `yaml:"userkey,omitempty"`
+	Version  int        `yaml:"version,omitempty"`
+	Mode     string     `yaml:"mode,omitempty"`
+	ObfsOpts *clashObfs `yaml:"obfs-opts,omitempty"`
+}
+
+type clashObfs struct {
+	Mode string `yaml:"mode"`
 }
 
 type clashReal struct {
@@ -142,6 +154,7 @@ type clashProvider struct {
 }
 
 type clashConfig struct {
+	CantaBox      int                      `yaml:"cantabox,omitempty"` // 超集的格式版本，Clash 订阅没有这个键
 	MixedPort     int                      `yaml:"mixed-port"`
 	AllowLAN      bool                     `yaml:"allow-lan"`
 	Mode          string                   `yaml:"mode"`
@@ -153,11 +166,14 @@ type clashConfig struct {
 	Rules         []string                 `yaml:"rules"`
 }
 
-func (clash) Render(p Profile) ([]byte, error) {
+func (clash) Render(p Profile) ([]byte, error) { return renderClash(p, clashProtocols, 0) }
+
+// renderClash 用节点表 protocols 渲染一份 Clash 配置；superset 非零时写上超集的格式版本（见 cantaBox）。
+func renderClash(p Profile, protocols map[inbound.Protocol]func(share.Node, *clashProxy), superset int) ([]byte, error) {
 	tags := uniqueTags(p.Nodes, clashReserved...)
 	proxies := make([]clashProxy, 0, len(p.Nodes))
 	for i, n := range p.Nodes {
-		px, err := clashNode(n, tags[i])
+		px, err := clashNode(n, tags[i], protocols)
 		if err != nil {
 			return nil, err
 		}
@@ -165,6 +181,7 @@ func (clash) Render(p Profile) ([]byte, error) {
 	}
 
 	cfg := clashConfig{
+		CantaBox:  superset,
 		MixedPort: 7890,
 		Mode:      "rule",
 		LogLevel:  "info",
@@ -242,8 +259,8 @@ func clashTarget(t rules.Target) string {
 	return clashSelect
 }
 
-func clashNode(n share.Node, tag string) (clashProxy, error) {
-	fill, ok := clashProtocols[n.Inbound.Protocol]
+func clashNode(n share.Node, tag string, protocols map[inbound.Protocol]func(share.Node, *clashProxy)) (clashProxy, error) {
+	fill, ok := protocols[n.Inbound.Protocol]
 	if !ok {
 		return clashProxy{}, fmt.Errorf("no clash proxy for protocol %q", n.Inbound.Protocol)
 	}

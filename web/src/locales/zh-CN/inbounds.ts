@@ -153,7 +153,7 @@ export default {
     snellShaping: '流量整形',
     snellShapingHint: '两端必须一致；不确定就用默认',
     snellShapings: { default: '默认', unshaped: '不整形', unsafeRaw: '不加密（不安全）' },
-    snellNote: 'Snell 是多用户的：只有绑定了用户的入站才会生效，客户端要同时填 PSK 和自己的 userkey。目前只有 sing-box 客户端支持 userkey，Clash Meta 与 v2ray 的订阅里不会出现 Snell 节点。',
+    snellNote: 'Snell 是多用户的：只有绑定了用户的入站才会生效，客户端要同时填 PSK 和自己的 userkey。目前只有 sing-box 与 CantaBox 客户端支持，Clash Meta 与 v2ray 的订阅里不会出现 Snell 节点。',
   },
   health: {
     states: { ok: '端口正常', not_listening: '未监听', occupied_by_other: '端口被占用', unknown: '无法检测' },

@@ -3,7 +3,7 @@ export default {
   subscriptionRules: {
     customPriority: '自定义规则永远排在下面的分流规则之前，优先级最高，不参与排序。',
     title: '分流规则',
-    intro: '写进 Clash 与 sing-box 订阅的分流表，自上而下，第一条命中的生效；v2ray 订阅不带分流。关掉的规则不写进订阅，也不再下载对应的规则集。改动只影响之后拉取的订阅，客户端更新订阅后生效。',
+    intro: '写进 Clash、sing-box 与 CantaBox 订阅的分流表，自上而下，第一条命中的生效；v2ray 订阅不带分流。关掉的规则不写进订阅，也不再下载对应的规则集。改动只影响之后拉取的订阅，客户端更新订阅后生效。',
     add: '添加规则集',
     reset: '恢复默认',
     addName: '添加 {name}',

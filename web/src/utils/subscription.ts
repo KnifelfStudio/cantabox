@@ -2,6 +2,7 @@
 export const SUBSCRIPTION_FORMATS = [
   { value: 'clash', label: 'Clash Meta' },
   { value: 'sing-box', label: 'sing-box' },
+  { value: 'cantabox', label: 'CantaBox' },
   { value: 'v2ray', label: 'v2ray' },
 ] as const
 

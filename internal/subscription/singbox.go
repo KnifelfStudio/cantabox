@@ -207,7 +207,8 @@ var singBoxProtocols = map[inbound.Protocol]func(share.Node) map[string]any{
 }
 
 // snellNoUserkey 是 Clash 格式跳过 Snell 的原因：面板的 Snell 入站是多用户的（见 core.inboundKinds），
-// 客户端要同时带 psk 与 userkey，而它们的 Snell 节点只有 psk。没有 userkey 的单用户服务端它们能连，但那样没有按用户的流量与配额。
+// 客户端要同时带 psk 与 userkey，而 Clash 系的 Snell 节点只有 psk（mihomo 1.19.35 只在版本 6 上认 userkey，
+// 版本 5 写了会让整份配置被拒；两个版本都能用的是 CantaBox 格式）。没有 userkey 的单用户服务端它们能连，但那样没有按用户的流量与配额。
 const snellNoUserkey = "snell has no userkey field, so it cannot join a multi-user snell server"
 
 func singBoxOutbound(n share.Node, tag string) (map[string]any, error) {

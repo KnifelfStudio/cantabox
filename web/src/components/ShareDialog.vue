@@ -147,7 +147,7 @@ const download = () => downloadText(exportText.value, 'share-links.txt')
                 <AccordionContent class="px-1 pt-1 pb-3 [&_p:not(:last-child)]:mb-0">
                   <div class="flex flex-col gap-3">
                     <Notice v-if="disabledIds?.includes(u.user_id)" tone="warning">{{ t('share.disabledUser') }}</Notice>
-                    <!-- 四个按钮在手机宽度下排不下：spacing 大于 0 时是各自独立的按钮，可以换行 -->
+                    <!-- 这几个按钮在手机宽度下一行排不下：spacing 大于 0 时是各自独立的按钮，可以换行 -->
                     <ToggleGroup type="single" variant="outline" size="sm" :spacing="1" class="flex-wrap" :model-value="fmtOf(u)" :aria-label="t('share.formatLabel')" @update:model-value="pickFormat(u, $event)">
                       <ToggleGroupItem v-for="o in formatOptions" :key="o.value" :value="o.value">{{ o.label }}</ToggleGroupItem>
                     </ToggleGroup>

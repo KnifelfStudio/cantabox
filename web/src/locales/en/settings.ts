@@ -103,13 +103,13 @@ export default {
   subscriptionCustom: {
     rules: {
       title: 'Subscription custom rules',
-      intro: 'Client routing rules in Clash rule syntax, one per line. They are written into Clash and sing-box subscriptions ahead of the built-in routing table and take precedence over it (v2ray subscriptions carry no routing). Leave empty for none.',
+      intro: 'Client routing rules in Clash rule syntax, one per line. They are written into Clash, sing-box and CantaBox subscriptions ahead of the built-in routing table and take precedence over it (v2ray subscriptions carry no routing). Leave empty for none.',
       syntax: 'Format: TYPE,VALUE,POLICY[,no-resolve]. Supported types: DOMAIN, DOMAIN-SUFFIX, DOMAIN-KEYWORD, IP-CIDR, IP-CIDR6, SRC-IP-CIDR, DST-PORT, PROCESS-NAME, plus GEOIP and GEOSITE, which only go into Clash subscriptions; the policy is DIRECT, REJECT or PROXY (node selection). Lines starting with # are comments; the list under rules: in a Clash config can be pasted as is.',
       label: 'Subscription custom rules (Clash syntax)',
     },
     clash: {
       title: 'Clash subscription template',
-      intro: 'YAML merged with the Clash subscription the panel generates: change the port, LAN access, DNS or TUN, or add proxies, proxy groups and rules.',
+      intro: 'YAML merged with the Clash subscription the panel generates: change the port, LAN access, DNS or TUN, or add proxies, proxy groups and rules. CantaBox subscriptions use it too.',
       label: 'Clash subscription template (YAML)',
     },
     singBox: {

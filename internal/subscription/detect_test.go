@@ -24,6 +24,9 @@ func TestPickFormat(t *testing.T) {
 		{"hiddify names clash too but wants sing-box", "", "HiddifyNext/2.0.5 (android) like ClashMeta v2ray sing-box", formatSingBox},
 		{"v2rayn", "", "v2rayN/7.10.5", formatV2Ray},
 		{"v2rayng", "", "v2rayNG/1.9.30", formatV2Ray},
+		// CantaBox 桌面客户端：它的 mihomo、sing-box 两种订阅类型用内核的 UA，不会落到这里
+		{"cantabox gui", "", "cantabox-gui/0.1.1", "cantabox"},
+		{"param cantabox", "cantabox", "clash-verge/v2", "cantabox"},
 		// 默认
 		{"browser", "", "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/126 Safari/537.36", defaultFormat},
 		{"curl", "", "curl/8.4.0", defaultFormat},

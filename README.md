@@ -27,7 +27,7 @@
 
 - **协议**：VLESS（Reality）、VMess、Trojan、Hysteria2（端口跳跃）、TUIC、AnyTLS、Naive、Snell；支持 WebSocket、HTTPUpgrade、gRPC 传输与多路复用
 - **用户**：流量配额、到期时间、每月重置，用尽或到期自动暂停、恢复后自动启用
-- **订阅**：Clash Meta、sing-box、v2ray 三种格式按客户端自动识别，带剩余流量与内置分流；分享链接、二维码，以及给用户看的订阅页
+- **订阅**：Clash Meta、sing-box、v2ray 与 [CantaBox 桌面客户端](https://github.com/KnifelfStudio/cantabox-gui)四种格式按客户端自动识别，带剩余流量与内置分流；分享链接、二维码，以及给用户看的订阅页
 - **监控**：按用户的流量趋势、在线连接（可断开）、服务器状态、入站端口健康检查
 - **证书**：自动申请与续签（HTTP-01 / Cloudflare DNS-01，支持泛域名），也可上传自有证书
 - **路由**：出站（SOCKS、HTTP、Shadowsocks、WireGuard、Tor、分组）、一键 Warp、路由规则与 DNS

@@ -102,13 +102,13 @@ export default {
   subscriptionCustom: {
     rules: {
       title: '订阅自定义规则',
-      intro: '按 Clash 规则语法写客户端分流规则，一行一条，写进 Clash 与 sing-box 订阅、排在内置分流表之前，优先级最高（v2ray 订阅不带分流）。留空就是没有。',
+      intro: '按 Clash 规则语法写客户端分流规则，一行一条，写进 Clash、sing-box 与 CantaBox 订阅、排在内置分流表之前，优先级最高（v2ray 订阅不带分流）。留空就是没有。',
       syntax: '格式：类型,值,策略[,no-resolve]。类型支持 DOMAIN、DOMAIN-SUFFIX、DOMAIN-KEYWORD、IP-CIDR、IP-CIDR6、SRC-IP-CIDR、DST-PORT、PROCESS-NAME，以及只写进 Clash 订阅的 GEOIP、GEOSITE；策略是 DIRECT、REJECT 或 PROXY（节点选择）。# 开头是注释，可以直接粘贴 Clash 配置 rules: 下的列表。',
       label: '订阅自定义规则（Clash 语法）',
     },
     clash: {
       title: 'Clash 订阅模板',
-      intro: '一段 YAML，与面板生成的 Clash 订阅合并，可以改端口、局域网访问、DNS、TUN，或加代理、代理组、规则。',
+      intro: '一段 YAML，与面板生成的 Clash 订阅合并，可以改端口、局域网访问、DNS、TUN，或加代理、代理组、规则。CantaBox 订阅也用这一份。',
       label: 'Clash 订阅模板（YAML）',
     },
     singBox: {

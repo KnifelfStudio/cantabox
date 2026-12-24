@@ -35,7 +35,7 @@ func info(u user.User, p user.Period, now time.Time, loc *time.Location) Info {
 	return i
 }
 
-// responseHeaders 是订阅响应里与内容格式无关的那几个头，三种客户端读法相同。
+// responseHeaders 是订阅响应里与内容格式无关的那几个头，各种客户端读法相同。
 //
 //   - Subscription-Userinfo：事实标准，`upload/download/total` 单位字节，`expire` 是 Unix 秒。
 //     不限量、不过期都写 0（3x-ui、Marzban 同此，Clash Verge、mihomo、Loon 把 0 当作"无限"）；四个键总是都写，

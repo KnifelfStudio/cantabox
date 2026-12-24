@@ -4,7 +4,7 @@ export default {
   subscriptionRules: {
     customPriority: 'Custom rules always come before the routing rules below: highest priority, and they are not part of the ordering.',
     title: 'Routing rules',
-    intro: 'The routing table written into Clash and sing-box subscriptions, top to bottom; the first match wins. v2ray subscriptions carry no routing. A disabled rule is left out of the subscription and its rule set is no longer downloaded. Changes only affect subscriptions fetched afterwards: clients pick them up when they update.',
+    intro: 'The routing table written into Clash, sing-box and CantaBox subscriptions, top to bottom; the first match wins. v2ray subscriptions carry no routing. A disabled rule is left out of the subscription and its rule set is no longer downloaded. Changes only affect subscriptions fetched afterwards: clients pick them up when they update.',
     add: 'Add rule set',
     reset: 'Restore defaults',
     addName: 'Add {name}',

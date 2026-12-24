@@ -153,7 +153,7 @@ export default {
     snellShaping: 'Traffic shaping',
     snellShapingHint: 'Both ends must match; use the default if unsure',
     snellShapings: { default: 'Default', unshaped: 'Unshaped', unsafeRaw: 'Unencrypted (unsafe)' },
-    snellNote: 'Snell is multi-user: an inbound only takes effect once users are bound to it, and clients need the PSK plus their own userkey. Only sing-box clients support userkey today, so Clash Meta and v2ray subscriptions will not include Snell nodes.',
+    snellNote: 'Snell is multi-user: an inbound only takes effect once users are bound to it, and clients need the PSK plus their own userkey. Only sing-box and CantaBox clients support this today, so Clash Meta and v2ray subscriptions will not include Snell nodes.',
   },
   health: {
     states: { ok: 'Port OK', not_listening: 'Not listening', occupied_by_other: 'Port taken', unknown: 'Unknown' },

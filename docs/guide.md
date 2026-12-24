@@ -183,7 +183,7 @@ systemctl start cantabox
 | TUIC | 拥塞控制、0-RTT 握手、认证超时 |
 | Snell | 协议版本（v5 稳定版，支持 HTTP 混淆；v6 是测试版，改为流量整形）、PSK（所有用户共用，留空自动生成）、HTTP 混淆、流量整形 |
 
-> Snell 是多用户的：客户端要同时填 PSK 和用户自己的 userkey。目前只有 sing-box 客户端支持 userkey，Clash Meta 与 v2ray 订阅里不会出现 Snell 节点。
+> Snell 是多用户的：客户端要同时填 PSK 和用户自己的 userkey。目前只有 sing-box 与 CantaBox 客户端支持，Clash Meta 与 v2ray 订阅里不会出现 Snell 节点。
 
 **高级页：**
 
@@ -219,7 +219,8 @@ systemctl start cantabox
 
 在用户行的菜单里打开「订阅与分享链接」（列表上方的按钮可以导出所有用户的）：
 
-- **订阅地址**：格式可选「自动识别」、Clash Meta、sing-box、v2ray。自动识别按客户端的 User-Agent 选格式，认不出时给 Clash Meta。订阅响应带剩余流量与到期信息的头，客户端能显示用量。
+- **订阅地址**：格式可选「自动识别」、Clash Meta、sing-box、CantaBox、v2ray。自动识别按客户端的 User-Agent 选格式，认不出时给 Clash Meta。订阅响应带剩余流量与到期信息的头，客户端能显示用量。
+- **CantaBox 格式**：给 [CantaBox 桌面客户端](https://github.com/KnifelfStudio/cantabox-gui)用，在客户端里添加订阅时类型选 CantaBox，填同一个订阅地址即可，会自动识别。它是 Clash 订阅的超集：内容与 Clash 订阅相同（自定义规则、分流规则、Clash 订阅模板都适用），另外带上 Clash Meta 连不了的 Naive 与 Snell 节点。其他 Clash 客户端读不了这种格式，不要拿 `?format=cantabox` 的地址给它们用。
 - **分流**：订阅里的分流规则由面板内置，国内直连、其余走代理；规则集由面板每天凌晨 3 点下载并缓存，经订阅地址提供给客户端，客户端不用直连 GitHub。v2ray 订阅只有分享链接，不带分流。
 - **分享链接**：每个入站一条，带二维码，点击二维码复制图片。也可以下载为文本。
 - **重置**：重置后旧订阅地址立即失效。
@@ -348,9 +349,9 @@ PROXY protocol 不在设置页里：面板在会发 PROXY protocol 的前置代�
 
 ### 订阅规则管理
 
-决定 Clash 与 sing-box 订阅里的分流（v2ray 订阅不带分流）。分两块，保存与改动都只影响之后拉取的订阅，不重启核心，客户端更新订阅后生效。
+决定 Clash、sing-box 与 CantaBox 订阅里的分流（v2ray 订阅不带分流）。分两块，保存与改动都只影响之后拉取的订阅，不重启核心，客户端更新订阅后生效。
 
-**订阅自定义规则**（页面上方）：按 Clash 规则语法写客户端分流规则，一行一条，格式 `类型,值,策略[,no-resolve]`，例如 `DOMAIN-SUFFIX,example.com,DIRECT`。它们写进 Clash 与 sing-box 订阅、排在内置分流表之前，优先级最高；v2ray 订阅不带分流。类型支持 DOMAIN、DOMAIN-SUFFIX、DOMAIN-KEYWORD、IP-CIDR、IP-CIDR6、SRC-IP-CIDR、DST-PORT、PROCESS-NAME，GEOIP 与 GEOSITE 只写进 Clash 订阅（sing-box 客户端没有内置数据）；策略是 `DIRECT`、`REJECT` 或 `PROXY`（节点选择）。`#` 开头是注释，Clash 配置里 `rules:` 下的列表可以直接粘贴；`MATCH` 不支持。出错时提示会指出是第几行。保存不重启核心，客户端更新订阅后生效。
+**订阅自定义规则**（页面上方）：按 Clash 规则语法写客户端分流规则，一行一条，格式 `类型,值,策略[,no-resolve]`，例如 `DOMAIN-SUFFIX,example.com,DIRECT`。它们写进 Clash、sing-box 与 CantaBox 订阅、排在内置分流表之前，优先级最高；v2ray 订阅不带分流。类型支持 DOMAIN、DOMAIN-SUFFIX、DOMAIN-KEYWORD、IP-CIDR、IP-CIDR6、SRC-IP-CIDR、DST-PORT、PROCESS-NAME，GEOIP 与 GEOSITE 只写进 Clash 订阅（sing-box 客户端没有内置数据）；策略是 `DIRECT`、`REJECT` 或 `PROXY`（节点选择）。`#` 开头是注释，Clash 配置里 `rules:` 下的列表可以直接粘贴；`MATCH` 不支持。出错时提示会指出是第几行。保存不重启核心，客户端更新订阅后生效。
 
 **分流规则**：自上而下，第一条命中的生效；自定义规则永远排在它们前面。每一行可以：
 
@@ -365,7 +366,7 @@ PROXY protocol 不在设置页里：面板在会发 PROXY protocol 的前置代�
 
 这一页的内容只写进下发给客户端的订阅，不影响服务器上的 sing-box，保存不重启核心，客户端更新订阅后生效。
 
-**Clash 订阅模板** 与 **sing-box 订阅模板**：分别是一段 YAML 与 JSON 对象，与面板生成的订阅合并：对象按键合并；列表接起来，模板的在前（模板里的规则优先于面板的；sing-box 的 DNS 服务器排第一个会成为默认）；其余的值以模板为准，所以可以改端口、局域网访问、日志、DNS 策略、兜底出站等缺省值，也可以加入站、出站、代理组、DNS 服务器与规则。面板生成的节点、代理组与规则都在列表里，不会被盖掉。只对有节点的用户生效（没有节点的订阅拒绝一切，不合并模板）；留空就是没有模板。面板只检查它是不是对象，合并后的配置能不能用由客户端判断，改完先在客户端更新一次订阅确认。
+**Clash 订阅模板**（CantaBox 订阅也用它）与 **sing-box 订阅模板**：分别是一段 YAML 与 JSON 对象，与面板生成的订阅合并：对象按键合并；列表接起来，模板的在前（模板里的规则优先于面板的；sing-box 的 DNS 服务器排第一个会成为默认）；其余的值以模板为准，所以可以改端口、局域网访问、日志、DNS 策略、兜底出站等缺省值，也可以加入站、出站、代理组、DNS 服务器与规则。面板生成的节点、代理组与规则都在列表里，不会被盖掉。只对有节点的用户生效（没有节点的订阅拒绝一切，不合并模板）；留空就是没有模板。面板只检查它是不是对象，合并后的配置能不能用由客户端判断，改完先在客户端更新一次订阅确认。
 
 ## 其他
 

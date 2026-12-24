@@ -374,7 +374,7 @@ func TestHeaderProfileName(t *testing.T) {
 // 令牌无效时，响应与格式参数、UA 无关；令牌有效时，认不出的格式参数不报错（否则两者可区分）。
 func TestRenderFormatDoesNotLeakTokenValidity(t *testing.T) {
 	svc := newService(t, newStore(), fakeSettings{host: "n.example.com"})
-	for _, format := range []string{"", "clash", "sing-box", "v2ray", "nope", "CLASH"} {
+	for _, format := range []string{"", "clash", "sing-box", "v2ray", "cantabox", "nope", "CLASH"} {
 		for _, ua := range []string{"", "v2rayN/7", "clash-verge/v2", "sing-box 1.9", "curl/8"} {
 			for _, tok := range []string{"tok-nobody", "tok-bob"} { // 不存在、被停用
 				if _, err := svc.Render(context.Background(), Request{Token: tok, Format: format, UserAgent: ua}); !errors.Is(err, ErrNotFound) {

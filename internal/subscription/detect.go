@@ -8,6 +8,7 @@ var formatNames = map[string]format{
 	"singbox":  formatSingBox,
 	"clash":    formatClash,
 	"v2ray":    formatV2Ray,
+	"cantabox": formatCantaBox,
 }
 
 // clientAgents 是 User-Agent 到格式的对照表，增补客户端只改这里。匹配是对小写 UA 做子串包含，
@@ -16,11 +17,13 @@ var formatNames = map[string]format{
 //   - Hiddify：`HiddifyNext/… like ClashMeta v2ray sing-box`，同时含 clash 与 sing-box，原生吃 sing-box 格式，必须排在 clash 前面
 //   - sing-box 内核与 SFA/SFI/SFM/SFT：`sing-box 1.x`、`SFA/1.x (…; sing-box 1.x…)`
 //   - v2rayN/v2rayNG：`v2rayN/7.x`、`v2rayNG/1.x`
+//   - CantaBox 桌面客户端：`cantabox-gui/0.1.x`（只有它的 CantaBox 订阅类型；另两种类型用内核的 UA，得到内核的格式）
 //   - Clash 系：`clash-verge/v…`、`mihomo/…`、`clash.meta`、`ClashMetaForAndroid/…`、`ClashforWindows/…`、`Stash/… Clash/…`、`FlClash/…`、`ClashX/…`
 var clientAgents = []struct {
 	contains string
 	format   format
 }{
+	{"cantabox", formatCantaBox},
 	{"hiddify", formatSingBox},
 	{"sing-box", formatSingBox},
 	{"sfa/", formatSingBox},

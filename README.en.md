@@ -27,7 +27,7 @@ A lightweight server panel for sing-box: a single binary backed by SQLite, deplo
 
 - **Protocols**: VLESS (Reality), VMess, Trojan, Hysteria2 (port hopping), TUIC, AnyTLS, Naive, Snell; WebSocket, HTTPUpgrade and gRPC transports, multiplexing
 - **Users**: traffic quotas, expiry dates and monthly resets; users are suspended when they run out or expire, and re-enabled automatically
-- **Subscriptions**: Clash Meta, sing-box and v2ray, detected from the client, with remaining-traffic headers and built-in routing rules; share links, QR codes and a subscription page for your users
+- **Subscriptions**: Clash Meta, sing-box, v2ray and the [CantaBox desktop client](https://github.com/KnifelfStudio/cantabox-gui), detected from the client, with remaining-traffic headers and built-in routing rules; share links, QR codes and a subscription page for your users
 - **Monitoring**: per-user traffic trends, live connections (with disconnect), server status, inbound port health checks
 - **Certificates**: automatic issuance and renewal (HTTP-01 / Cloudflare DNS-01, wildcards included), or upload your own
 - **Routing**: outbounds (SOCKS, HTTP, Shadowsocks, WireGuard, Tor, groups), one-click Warp, route rules and DNS

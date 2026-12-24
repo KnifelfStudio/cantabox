@@ -14,7 +14,7 @@ import (
 // MaxTemplateBytes 是订阅模板的上限：JSON 请求体上限 64 KiB，引号与换行转义后文本会变长，留出一倍余量。
 const MaxTemplateBytes = 32 << 10
 
-// templateFormats 是有模板的格式：v2ray 订阅只有节点链接，没有可以合并的配置。
+// templateFormats 是有自己模板的格式：v2ray 订阅只有节点链接，没有可以合并的配置；CantaBox 用 Clash 的（见 Service.Render）。
 var templateFormats = []format{formatSingBox, formatClash}
 
 // parseTemplate 把模板解码成顶层对象：sing-box 是 JSON，Clash 是 YAML。数字按原文保留（JSON 用 UseNumber），

@@ -22,8 +22,8 @@ sing-box 服务端管理面板，从零构建。单用户（单管理员），�
 
 ## 已确认的需求
 
-- 客户端：Clash Meta（主）、sing-box；另给一种只有各协议分享链接的 v2ray 订阅（base64，不带分流）。订阅只做这三种格式
-- 协议：VLESS、VMess、Trojan、Hysteria2、TUIC、AnyTLS、Naive、Snell（sing-box 1.14 起自带入站；多用户 userkey 只有 sing-box 客户端支持，Clash Meta 与 v2ray 订阅里没有 Snell 节点）。不做 Shadowsocks 等其他协议
+- 客户端：Clash Meta（主）、sing-box、自家桌面客户端 CantaBox（`KnifelfStudio/cantabox-gui`，格式是 Clash 的超集，字段以它的设计文档 §5 为准，改动要两边一起改）；另给一种只有各协议分享链接的 v2ray 订阅（base64，不带分流）。订阅只做这四种格式
+- 协议：VLESS、VMess、Trojan、Hysteria2、TUIC、AnyTLS、Naive、Snell（sing-box 1.14 起自带入站；多用户 userkey 只有 sing-box 与 CantaBox 客户端支持，Clash Meta 与 v2ray 订阅里没有 Snell 节点）。不做 Shadowsocks 等其他协议
 - DNS 托管在 Cloudflare，DNS-01 先对接它
 - 端口：面板默认监听 `0.0.0.0:9527`（设置里的面板端口，缺省 9527），明文 HTTP 与 HTTPS 共用它，直接访问即可用，不依赖任何前置代理。sing-box 的各协议入站直接由 Docker host 网络对外暴露，默认随机高端口。80 只在证书 HTTP-01 验证期间由面板临时监听（缺省；systemd 单元的 `AmbientCapabilities=CAP_NET_BIND_SERVICE` 给了这项权限；Hysteria2 端口跳跃的 nft 转发另需 `CAP_NET_ADMIN`，Docker 里面板以 root 运行）；入站不能用 80/443
 - 容器拓扑：面板容器用 host 网络。面板监听地址缺省是所有地址、端口取设置里的面板端口；环境变量 `PANEL_LISTEN` 显式指定时以它为准（此时设置里的端口被锁住），只想本机可达就设 `127.0.0.1:9527`；前面可以另放反向代理，但不是必需的
@@ -33,7 +33,7 @@ sing-box 服务端管理面板，从零构建。单用户（单管理员），�
 
 ## 功能范围
 
-做：服务器状态、流量统计、各协议入站创建、TLS 自动续签（含 DNS-01/泛域名）、多用户与配额（流量/到期）、订阅（Clash Meta/sing-box/v2ray，带剩余流量头）、分享链接与二维码、登录加固（默认凭据必须先改、2FA、限速、Turnstile 人机验证、API Token）、备份与迁移、核心升级回滚、日志查看、Telegram 告警、路由/出站/Warp/DNS 管理。
+做：服务器状态、流量统计、各协议入站创建、TLS 自动续签（含 DNS-01/泛域名）、多用户与配额（流量/到期）、订阅（Clash Meta/sing-box/CantaBox/v2ray，带剩余流量头）、分享链接与二维码、登录加固（默认凭据必须先改、2FA、限速、Turnstile 人机验证、API Token）、备份与迁移、核心升级回滚、日志查看、Telegram 告警、路由/出站/Warp/DNS 管理。
 
 不做：多管理员与角色、审计日志、分销代理、用户限速与设备数限制（非硬需求，推后）。多节点聚合推后，单机稳定后再评估。
 
@@ -76,6 +76,6 @@ sing-box 服务端管理面板，从零构建。单用户（单管理员），�
 - 改核心配置：在同一个 `store.WithTx` 里改库并 `Manager.Apply`，失败整体回滚。锁顺序固定为 SQLite 写锁 → Manager 串行锁；`Builder.Build` 只读
 - 没用到某功能时生成的 `config.json` 应逐字节不变（有测试盯着）
 - 订阅与出站一律校验证书，不写 `insecure`/`skip-cert-verify`
-- 加协议要同时改：`inbound.specs`、`core.inboundKinds`、`share.linkers`、`singBoxProtocols`、`clashProtocols`（v2ray 订阅直接用 `share.linkers`）
+- 加协议要同时改：`inbound.specs`、`core.inboundKinds`、`share.linkers`、`singBoxProtocols`、`clashProtocols`（mihomo 连不了的改加进 `cantaBoxProtocols`；v2ray 订阅直接用 `share.linkers`）
 - 增删改 API 端点必须同步 `internal/httpapi/openapi.yaml`，否则测试失败
 - 界面文案中英两份都加；后端新增的目录文字（类型、字段、条件、通知等）在 `web/src/locales/en/backend.ts` 补译文

@@ -129,7 +129,7 @@ type Result struct {
 // 被配额判定暂停（超额、到期）的用户照常拿到真实节点：暂停是暂时的，重置日到了或续期后自动恢复，
 // 客户端不用重新导入；节点此时连不上，剩余流量与到期由响应头告诉客户端（2.5）。
 //
-// 分流：sing-box 与 Clash 都照分流表（Config.Table）渲染；v2ray 只有节点链接，不带分流。
+// 分流：sing-box、Clash 与 CantaBox 都照分流表（Config.Table）渲染；v2ray 只有节点链接，不带分流。
 // 规则引用的规则集只有已缓存时才写进订阅，下载地址以面板对外地址为前缀，没设置时用客户端拉订阅的源；
 // 拿不到的记一次日志，由渲染器省略或改用客户端内置的规则，订阅本身照常给出：规则集更新失败不影响订阅可用。
 func (s *Service) Render(ctx context.Context, req Request) (Result, error) {
@@ -192,12 +192,16 @@ func (s *Service) Render(ctx context.Context, req Request) (Result, error) {
 		return Result{}, err
 	}
 	// 模板只在有节点时合并：没有节点的订阅拒绝一切，模板里的出站与规则不该让它悄悄放行。
-	if len(nodes) > 0 && slices.Contains(templateFormats, f) {
-		tmpl, err := s.cfg.Store.Text(ctx, templateKey(f))
+	tf := f
+	if f == formatCantaBox {
+		tf = formatClash // 超集就是 Clash 配置，用同一份模板，管理员不用维护两份
+	}
+	if len(nodes) > 0 && slices.Contains(templateFormats, tf) {
+		tmpl, err := s.cfg.Store.Text(ctx, templateKey(tf))
 		if err != nil {
 			return Result{}, err
 		}
-		if body, err = applyTemplate(f, tmpl, body); err != nil {
+		if body, err = applyTemplate(tf, tmpl, body); err != nil {
 			return Result{}, err
 		}
 	}
@@ -382,7 +386,7 @@ func (s *Service) customRules(ctx context.Context) ([]rules.Entry, error) {
 	return rules.ParseCustom(text)
 }
 
-// ErrNoTemplate 表示这种格式没有模板（v2ray，或认不出的格式名）。
+// ErrNoTemplate 表示这种格式没有自己的模板（v2ray、与 Clash 共用的 CantaBox，或认不出的格式名）。
 var ErrNoTemplate = errors.New("this subscription format has no template")
 
 // templateFormat 把格式名（sing-box、clash）换成有模板的格式。

@@ -1093,7 +1093,7 @@ paths:
         in: path
         required: true
         schema: { type: string, enum: [sing-box, clash] }
-        description: 订阅格式；v2ray 订阅只有节点链接，没有模板（404）
+        description: 订阅格式；CantaBox 订阅用 Clash 的模板，v2ray 订阅只有节点链接，都没有自己的模板（404）
     get:
       operationId: getSubscriptionTemplate
       tags: [订阅]
@@ -1549,7 +1549,8 @@ paths:
         客户端拉取的端点，不走鉴权、只凭令牌（`users.sub_token`，每次请求按令牌查库，重置后旧地址立即 404）。
         **无效令牌、被管理员停用的用户、GET/HEAD 以外的方法，都是与面板之外任何不存在的路径完全相同的 404**，不暴露这里是面板。
         被配额暂停（超额、到期）的用户照常 200、给真实节点，剩余流量与到期由 `Subscription-Userinfo` 头告诉客户端。
-        格式：`?format=clash|sing-box|singbox|v2ray` 优先，其次按 `User-Agent` 自动选，都不中默认 Clash Meta。
+        格式：`?format=clash|sing-box|singbox|cantabox|v2ray` 优先，其次按 `User-Agent` 自动选，都不中默认 Clash Meta。
+        `cantabox` 是 CantaBox 桌面客户端的格式：Clash 配置的超集，多一个顶层的 `cantabox: 1`（格式版本）与 Naive、Snell 节点，其他 Clash 客户端读不了。
         认不出的 `format` 值当作没给。响应 `Cache-Control: no-store`（内容里是用户的凭据）。
         sing-box 格式要客户端 1.14 及以上。
         **浏览器打开**（`Accept` 含 `text/html`，且地址上没有 `format` 参数，空值也算有）时返回订阅详情页（HTML）：用户名、状态、
@@ -1566,7 +1567,7 @@ paths:
           in: query
           required: false
           description: 客户端格式；省略时按 User-Agent 自动选
-          schema: { type: string, enum: [clash, sing-box, singbox, v2ray] }
+          schema: { type: string, enum: [clash, sing-box, singbox, cantabox, v2ray] }
       responses:
         '200':
           description: 订阅内容
@@ -1585,7 +1586,7 @@ paths:
               schema: { type: string }
           content:
             text/yaml:
-              schema: { type: string, description: 'Clash Meta（mihomo）完整配置' }
+              schema: { type: string, description: 'Clash Meta（mihomo）完整配置，或它的超集（CantaBox）' }
             application/json:
               schema: { type: string, description: 'sing-box 完整客户端配置' }
             text/plain:
@@ -1617,7 +1618,7 @@ paths:
       description: |
         面板缓存的 Loyalsoldier 规则集，由订阅里的分流规则引用，让客户端不必直连上游（上游在大陆常被墙）。只认令牌；令牌无效、用户停用、
         文件名不对、文件不存在一律是与订阅相同的 404。支持条件请求（`If-Modified-Since`、`Range`）。
-        文件格式随客户端：sing-box 是面板编译的 `.srs`，Clash 是上游的 `.yaml` 原文；v2ray 格式不带分流，用不到它。
+        文件格式随客户端：sing-box 是面板编译的 `.srs`，Clash 与 CantaBox 是上游的 `.yaml` 原文；v2ray 格式不带分流，用不到它。
       security: []
       parameters:
         - name: token
