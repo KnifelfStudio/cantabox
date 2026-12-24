@@ -1,6 +1,7 @@
 name: docker
 
-# 推送 main 不构建。打 v* 标签发布对应版本号与 latest；手动运行时可以填版本号，等同于打了那个标签。
+# 推送 main 不构建。打 v* 标签发布对应版本号与 latest，并建好带安装包的 Release 草稿；
+# 手动运行时可以填版本号，镜像等同于打了那个标签（没有真的标签，所以不建草稿）。
 # 不跑 PR：PR 不该拿到 Docker Hub 凭据。
 on:
   push:
@@ -66,3 +67,70 @@ jobs:
           build-args: PANEL_VERSION=${{ inputs.version || (github.ref_type == 'tag' && steps.meta.outputs.version) || 'dev' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # 非 Docker 安装包与 Release 草稿。只建草稿：面板的一键更新认的是已发布的 Release，
+  # 更新内容改写好、镜像也推完之后，由人来点发布。
+  release:
+    needs: test
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      # 要全部历史：更新内容是从上一个已发布的 Release 到这个标签的提交。
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # GitHub 允许同一标签有多个草稿，重跑会多出一份；已有的可能改过说明，也不能覆盖。
+      - name: check release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::$TAG 的 Release 或草稿已存在，要重建请先删掉它"
+            exit 1
+          fi
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: make release VERSION="${TAG#v}"
+
+      # 从上一个已发布的 Release 算起，不是上一个标签：有的标签没有发 Release，它的改动要并进来。
+      - name: create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prev=$(gh release view --json tagName --jq .tagName)
+          changes=$(git log --no-merges --format='- %s' "$prev..$TAG")
+          files=$(awk '{ printf "| `%s` | `%s` |\n", $2, $1 }' dist/*.sha256)
+          cat > dist/notes.md <<EOF
+          ## $TAG
+
+          $changes
+
+          ## 升级
+
+          - **Docker**：\`docker compose pull && docker compose up -d\`
+          - **脚本安装**：面板「总览 → 面板更新」一键更新，或重跑安装脚本
+
+          ## 下载
+
+          | 文件 | SHA-256 |
+          |---|---|
+          $files
+
+          Docker 镜像：\`knifelfpro/cantabox:${TAG#v}\`（linux/amd64、arm64、arm/v7）
+          EOF
+          gh release create "$TAG" --draft --verify-tag --title "Release $TAG" \
+            --notes-file dist/notes.md dist/cantabox-linux-*

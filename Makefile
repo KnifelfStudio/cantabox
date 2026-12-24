@@ -9,7 +9,8 @@ SING_BOX_TAGS := with_v2ray_api,with_quic,with_utls,with_clash_api,with_gvisor,w
 CORE_BIN := .tools/sing-box/sing-box
 
 # 面板的版本号，链接进二进制（main.version）：HEAD 恰好是 v* 标签时取它（去掉 v），否则是 dev。
-# dev 构建能运行，但比不了版本、不能自更新（6.5）。发版：打标签后 make release，或者 make release VERSION=0.7.0。
+# dev 构建能运行，但比不了版本、不能自更新（6.5）。发版：推送 v* 标签，CI（docker.yml）会跑 make release
+# 并建好 Release 草稿；本地打包用 make release VERSION=0.7.0。
 VERSION ?= $(or $(patsubst v%,%,$(shell git describe --tags --exact-match --match 'v*' 2>/dev/null)),dev)
 PANEL_LDFLAGS := -s -w -X main.version=$(VERSION)
 
@@ -64,7 +65,7 @@ docker:
 
 # 非 Docker 安装包：dist/cantabox-linux-<架构>.tar.gz 及其 .sha256，里面是面板、自编译核心和 systemd 单元，
 # 由 scripts/install.sh 安装（INSTALL_BASE_URL 指向放这些文件的地方，或用 --tarball 指定本地文件）。
-# 把两个 tar.gz 传到 GitHub 仓库对应标签的 Release 上，已安装的面板就能在页面上检查并一键更新（6.5，取 GitHub 给的 sha256）。
+# CI 把它们传到对应标签的 Release 草稿上，人工发布后，已安装的面板就能在页面上检查并一键更新（6.5，取 GitHub 给的 sha256）。
 # 核心要交叉编译，go install 在 GOBIN 有值时不允许这样做，所以清掉它。产物位置因构建机而异：交叉编译在
 # $GOPATH/bin/linux_<架构>/，目标就是本机平台（如在 linux/amd64 上打 amd64）时直接在 $GOPATH/bin/。所以给每个架构
 # 一个暂存目录里的 GOPATH（模块缓存仍用原来的，不重复下载），再从里面找出来：两种情况都对，也不会覆盖开发机 $GOPATH/bin 里的 sing-box。
