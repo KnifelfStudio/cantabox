@@ -2,6 +2,7 @@
 import { nextTick, onMounted, reactive, ref, useId } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getLoginOptions } from '../api/auth'
+import logo from '../assets/logo.svg'
 import { ApiError } from '../api/client'
 import { errorText } from '../api/errors'
 import FormField from '../components/FormField.vue'
@@ -12,7 +13,6 @@ import PasswordInput from '../components/PasswordInput.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import TurnstileWidget from '../components/TurnstileWidget.vue'
 import { Button } from '@/components/ui/button'
-import { ShieldCheck } from '@lucide/vue'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FieldGroup } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -115,9 +115,7 @@ async function submit() {
     <Card class="relative w-full max-w-sm gap-5 border-foreground/10 bg-card/40 py-8 shadow-[0_24px_80px_-12px_oklch(0_0_0/45%),inset_0_1px_0_0_oklch(1_0_0/14%)] backdrop-blur-2xl backdrop-saturate-150 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:duration-700">
       <div aria-hidden="true" class="beam-border motion-reduce:hidden" />
       <CardHeader class="justify-items-center gap-1.5 text-center">
-        <div class="relative mb-3 flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-aurora-a to-aurora-b text-white shadow-[0_8px_32px_-4px_var(--aurora-a),inset_0_1px_0_0_oklch(1_0_0/30%)]">
-          <ShieldCheck class="size-7" aria-hidden="true" />
-        </div>
+        <img :src="logo" alt="" class="mb-3 size-14 drop-shadow-lg" />
         <!-- CardTitle 是 div（沿用卡片标题的样式）；页面要有 h1，用 role 表达 -->
         <CardTitle role="heading" aria-level="1" class="text-2xl font-semibold tracking-tight">{{ t('login.title') }}</CardTitle>
         <CardDescription>{{ t('login.subtitle') }}</CardDescription>

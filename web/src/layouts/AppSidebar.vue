@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ShieldCheck } from '@lucide/vue'
 import { computed } from 'vue'
 import {
   Sidebar,
@@ -12,6 +11,7 @@ import {
   SidebarRail,
   useSidebar,
 } from '@/components/ui/sidebar'
+import logo from '../assets/logo.svg'
 import { usePanelVersion } from '../composables/usePanelVersion'
 import { t } from '../i18n'
 import { toneDotClass } from '../utils/tone'
@@ -33,12 +33,11 @@ const version = computed(() => {
     <SidebarHeader>
       <SidebarMenu>
         <SidebarMenuItem>
-          <SidebarMenuButton size="lg" as-child>
+          <!-- 收成图标栏时按钮会按自己的圆角裁掉内容，缺省的圆角大到把方图标裁成圆的 -->
+          <SidebarMenuButton size="lg" class="group-data-[collapsible=icon]:rounded-md" as-child>
             <router-link :to="{ name: 'home' }" @click="setOpenMobile(false)">
-              <!-- 与登录页的图标同一个渐变盾牌，进门前后认得出是同一个产品 -->
-              <span class="flex aspect-square size-8 items-center justify-center rounded-lg bg-gradient-to-br from-aurora-a to-aurora-b text-white shadow-[inset_0_1px_0_0_oklch(1_0_0/30%)]">
-                <ShieldCheck class="size-4" aria-hidden="true" />
-              </span>
+              <!-- 与登录页、标签页图标、桌面客户端是同一个图标；旁边就是名字，所以 alt 留空 -->
+              <img :src="logo" alt="" class="size-8" />
               <span class="text-base font-semibold">CantaBox</span>
             </router-link>
           </SidebarMenuButton>
