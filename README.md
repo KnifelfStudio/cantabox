@@ -39,6 +39,14 @@
 - **稳**：每次改配置先 `sing-box check`，核心起不来自动回滚
 - 中英双语，暗色 / 亮色主题，适配手机
 
+## CantaBox 订阅与桌面客户端
+
+**要连 Naive 和 Snell 节点，用 [CantaBox 桌面客户端（cantabox-gui）](https://github.com/KnifelfStudio/cantabox-gui) 加 CantaBox 订阅。**
+
+CantaBox 订阅是 Clash 订阅的超集：分流规则、策略组、订阅模板照旧，另外带上 Clash Meta 订阅里没有的 **Naive** 与 **Snell（含 v6）** 节点。客户端内置 mihomo 与 sing-box 双内核，mihomo 连不了的节点自动交给 sing-box 中转，策略组和规则照常使用。支持 macOS、Windows、Linux。
+
+从 [Releases](https://github.com/KnifelfStudio/cantabox-gui/releases/latest) 下载安装，添加订阅时类型选 **CantaBox**，填面板里用户的订阅地址即可（和其他客户端用的是同一个地址）。
+
 ## 快速开始
 
 需要 Docker 与 Docker Compose：

@@ -39,6 +39,14 @@ A lightweight server panel for sing-box: a single binary backed by SQLite, deplo
 - **Safe by default**: every change is validated with `sing-box check`, and a core that fails to start is rolled back automatically
 - Chinese and English UI, dark and light themes, mobile friendly
 
+## CantaBox subscription and desktop client
+
+**To connect to Naive and Snell nodes, use the [CantaBox desktop client (cantabox-gui)](https://github.com/KnifelfStudio/cantabox-gui) with a CantaBox subscription.**
+
+The CantaBox subscription is a superset of the Clash one: same routing rules, proxy groups and subscription template, plus the **Naive** and **Snell (including v6)** nodes that the Clash Meta subscription leaves out. The client ships with both mihomo and sing-box: nodes mihomo can't handle are relayed through sing-box, and proxy groups and rules keep working. Runs on macOS, Windows and Linux.
+
+Install it from [Releases](https://github.com/KnifelfStudio/cantabox-gui/releases/latest), add a subscription of type **CantaBox**, and paste the user's subscription URL from the panel (the same URL other clients use).
+
 ## Quick start
 
 With Docker and Docker Compose:
