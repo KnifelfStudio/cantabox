@@ -5,7 +5,7 @@ export default {
     upload: '上行',
     download: '下行',
     subscription: '订阅地址',
-    hint: '在客户端里添加这个地址；客户端认不出格式时，选它对应的那一种。',
+    hint: '点「一键导入」，或在客户端里添加这个地址；客户端认不出格式时，选它对应的那一种。',
     unavailable: '订阅信息不可用',
   },
 }

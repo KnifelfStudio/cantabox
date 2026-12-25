@@ -61,3 +61,13 @@ it('says the page is unavailable without data', () => {
   expect(heading?.textContent).toBe('订阅信息不可用')
   expect(document.title).toBe('订阅信息不可用')
 })
+
+// 一键导入跟着选中的格式走：订阅者多半就是打开这个页面来导入的。
+it('offers one-click import for the selected format', async () => {
+  const el = mount(base)
+  const link = () => [...el.querySelectorAll('a')].find((a) => a.textContent?.trim() === '一键导入')
+  expect(link()!.getAttribute('href')).toBe('clash://install-config?url=http%3A%2F%2Fh%2Fsub%2Fabc&name=alice')
+  ;[...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'CantaBox')!.click()
+  await nextTick()
+  expect(link()!.getAttribute('href')).toBe('cantabox://install-config?url=http%3A%2F%2Fh%2Fsub%2Fabc%3Fformat%3Dcantabox&name=alice')
+})

@@ -14,7 +14,7 @@ import ThemeToggle from '../components/ThemeToggle.vue'
 import { useThemeMode } from '../composables/useThemeMode'
 import { t } from '../i18n'
 import { formatBytes } from '../utils/bytes'
-import { formatUrl, SUBSCRIPTION_FORMATS } from '../utils/subscription'
+import { formatUrl, importUrl, SUBSCRIPTION_FORMATS } from '../utils/subscription'
 import { usageBar } from '../utils/userList'
 import { expiryText, resetText, stateTag, usageText } from '../utils/users'
 import type { SubPageData } from './data'
@@ -86,7 +86,7 @@ const validity = computed(() => (props.data ? [expiryText(props.data), resetText
                 <ToggleGroupItem v-for="o in formats" :key="o.value" :value="o.value" class="touch-hit">{{ o.label }}</ToggleGroupItem>
               </ToggleGroup>
               <code class="rounded-md bg-muted px-2 py-1.5 font-mono text-sm break-all">{{ shownUrl }}</code>
-              <QrPanel :value="shownUrl" :remark="`${data.name} — ${formatName}`" :label="t('share.subQr', { name: data.name, format: formatName })" />
+              <QrPanel :value="shownUrl" :import-url="importUrl(format, shownUrl, data.name)" :remark="`${data.name} — ${formatName}`" :label="t('share.subQr', { name: data.name, format: formatName })" />
             </div>
           </SectionCard>
         </template>
