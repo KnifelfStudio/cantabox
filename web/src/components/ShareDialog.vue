@@ -13,7 +13,7 @@ import { resetSubscription } from '../api/users'
 import { t } from '../i18n'
 import { downloadText } from '../utils/download'
 import { PROTOCOL_LABELS } from '../utils/inbounds'
-import { formatUrl, SUBSCRIPTION_FORMATS } from '../utils/subscription'
+import { formatUrl, importUrl, SUBSCRIPTION_FORMATS } from '../utils/subscription'
 import CopyButton from './CopyButton.vue'
 import Notice from './Notice.vue'
 import QrPanel from './QrPanel.vue'
@@ -151,7 +151,7 @@ const download = () => downloadText(exportText.value, 'share-links.txt')
                     <ToggleGroup type="single" variant="outline" size="sm" :spacing="1" class="flex-wrap" :model-value="fmtOf(u)" :aria-label="t('share.formatLabel')" @update:model-value="pickFormat(u, $event)">
                       <ToggleGroupItem v-for="o in formatOptions" :key="o.value" :value="o.value">{{ o.label }}</ToggleGroupItem>
                     </ToggleGroup>
-                    <QrPanel :value="subUrl(u)" :remark="`${u.name} — ${fmtName(u)}`" :label="t('share.subQr', { name: u.name, format: fmtName(u) })" />
+                    <QrPanel :value="subUrl(u)" :import-url="importUrl(fmtOf(u), subUrl(u), u.name)" :remark="`${u.name} — ${fmtName(u)}`" :label="t('share.subQr', { name: u.name, format: fmtName(u) })" />
                     <code class="block rounded-md bg-muted px-2 py-1 font-mono text-xs break-all">{{ subUrl(u) }}</code>
                     <!-- scope="global"：面板只有全局的 i18n，缺省的 parent 作用域找不到父级，开发模式会报警告 -->
                     <i18n-t keypath="share.autoHelp" tag="p" scope="global" class="text-xs text-muted-foreground">

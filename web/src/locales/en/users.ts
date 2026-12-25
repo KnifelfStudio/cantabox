@@ -84,6 +84,7 @@ export default {
     download: 'Download as text',
     subscriptionPanel: 'Subscription',
     formatLabel: 'Subscription format',
+    import: 'Import',
     saveImage: 'Save image',
     imageCopied: 'Image copied',
     imageDownloaded: 'The clipboard is unavailable, so the image was downloaded instead',

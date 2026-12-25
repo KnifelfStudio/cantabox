@@ -84,6 +84,7 @@ export default {
     download: '下载为文本',
     subscriptionPanel: '订阅',
     formatLabel: '订阅格式',
+    import: '一键导入',
     saveImage: '保存图片',
     imageCopied: '图片已复制',
     imageDownloaded: '无法写入剪贴板，已改为下载图片',

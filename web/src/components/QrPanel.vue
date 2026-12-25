@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Download } from '@lucide/vue'
+import { Download, Import } from '@lucide/vue'
 import { ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { Badge } from '@/components/ui/badge'
@@ -10,8 +10,9 @@ import { copyPngOrDownload, svgToPngBlob } from '../utils/qrImage'
 import CopyButton from './CopyButton.vue'
 import QrCode from './QrCode.vue'
 
-const props = withDefaults(defineProps<{ value: string; remark: string; label?: string; size?: number }>(), {
+const props = withDefaults(defineProps<{ value: string; remark: string; label?: string; size?: number; importUrl?: string }>(), {
   label: '',
+  importUrl: '',
   size: 240,
 })
 
@@ -48,8 +49,15 @@ function copyImage() {
     <div class="flex flex-wrap items-center gap-2">
       <!-- 备注可能很长（用户名加入站名）：窄屏下在徽标里换行，不撑出弹窗 -->
       <Badge variant="secondary" class="h-auto min-w-0 max-w-full whitespace-normal wrap-anywhere">{{ remark }}</Badge>
-      <div class="ml-auto flex items-center gap-2">
+      <!-- 三个按钮在很窄的手机上一行放不下，要能换行 -->
+      <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
         <CopyButton :text="value" />
+        <!-- 只有订阅地址有一键导入；是链接不是按钮：打开哪个客户端由系统按协议决定。
+             no-underline!：手风琴内容区给里面的链接都加下划线 -->
+        <Button v-if="importUrl" as="a" :href="importUrl" variant="outline" size="sm" class="no-underline!">
+          <Import data-icon="inline-start" />
+          {{ t('share.import') }}
+        </Button>
         <Button type="button" variant="outline" size="sm" @click="save">
           <Download data-icon="inline-start" />
           {{ t('share.saveImage') }}

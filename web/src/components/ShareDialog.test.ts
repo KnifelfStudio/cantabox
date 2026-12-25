@@ -51,3 +51,34 @@ it('ignores a slow response from a previous opening', async () => {
   expect(text).toContain('bob')
   expect(text).not.toContain('alice')
 })
+
+// 一键导入跟着选中的格式走，位置在复制与保存图片之间。
+it('offers one-click import for the selected format between copy and save', async () => {
+  fetchShareLinks.mockResolvedValue([{ user_id: 1, name: 'alice', links: [], subscription_url: 'https://a.example/sub/tok' }])
+  const state = reactive({ open: false })
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  createApp({
+    render: () => h(ShareDialog, { modelValue: state.open, 'onUpdate:modelValue': (v: boolean) => (state.open = v), userIds: [1], title: 'alice' }),
+  })
+    .use(i18n)
+    .mount(el)
+  state.open = true
+  await flush()
+
+  const importLink = () => [...document.querySelectorAll('a')].find((a) => a.textContent?.trim() === '一键导入')
+  const pick = async (label: string) => {
+    ;[...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!.click()
+    await flush()
+  }
+
+  const row = [...importLink()!.parentElement!.children].map((c) => c.textContent?.trim())
+  expect(row).toEqual(['复制', '一键导入', '保存图片'])
+  expect(importLink()!.getAttribute('href')).toBe('clash://install-config?url=https%3A%2F%2Fa.example%2Fsub%2Ftok&name=alice')
+
+  await pick('CantaBox')
+  expect(importLink()!.getAttribute('href')).toBe('cantabox://install-config?url=https%3A%2F%2Fa.example%2Fsub%2Ftok%3Fformat%3Dcantabox&name=alice')
+
+  await pick('v2ray')
+  expect(importLink()).toBeUndefined()
+})

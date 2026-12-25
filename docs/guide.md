@@ -222,6 +222,7 @@ systemctl start cantabox
 - **订阅地址**：格式可选「自动识别」、Clash Meta、sing-box、CantaBox、v2ray。自动识别按客户端的 User-Agent 选格式，认不出时给 Clash Meta。订阅响应带剩余流量与到期信息的头，客户端能显示用量。
 - **CantaBox 格式**：给 [CantaBox 桌面客户端](https://github.com/KnifelfStudio/cantabox-gui)用，在客户端里添加订阅时类型选 CantaBox，填同一个订阅地址即可，会自动识别。它是 Clash 订阅的超集：内容与 Clash 订阅相同（自定义规则、分流规则、Clash 订阅模板都适用），另外带上 Clash Meta 连不了的 Naive 与 Snell 节点。其他 Clash 客户端读不了这种格式，不要拿 `?format=cantabox` 的地址给它们用。
 - **分流**：订阅里的分流规则由面板内置，国内直连、其余走代理；规则集由面板每天凌晨 3 点下载并缓存，经订阅地址提供给客户端，客户端不用直连 GitHub。v2ray 订阅只有分享链接，不带分流。
+- **一键导入**：二维码上方「复制」与「保存图片」之间的按钮，用本机装的客户端打开当前选中格式的订阅地址：自动识别与 Clash Meta 走 `clash://`，sing-box 走 `sing-box://`，CantaBox 走 `cantabox://`（要客户端版本支持这个协议）。v2ray 各客户端没有通用的导入协议，不显示按钮。
 - **分享链接**：每个入站一条，带二维码，点击二维码复制图片。也可以下载为文本。
 - **重置**：重置后旧订阅地址立即失效。
 - 没有填写「面板基础域名」时，订阅地址按当前访问面板的地址生成，客户端访问不到时请先去设置里填写。
