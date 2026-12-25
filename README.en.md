@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="web/src/assets/logo.svg" width="128" alt="">
+
 # CantaBox
 
 A lightweight server panel for sing-box: a single binary backed by SQLite, deployed with one command.

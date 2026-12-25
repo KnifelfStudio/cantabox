@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="web/src/assets/logo.svg" width="128" alt="">
+
 # CantaBox
 
 轻量的 sing-box 服务端管理面板：单二进制、SQLite 存储，一条命令部署。
