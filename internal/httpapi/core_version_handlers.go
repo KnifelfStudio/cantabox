@@ -58,18 +58,21 @@ type versionResultResponse struct {
 
 type versionsResponse struct {
 	// CustomPath 非空：设置里指定了核心路径，版本管理不接管（安装、上传、切换都会被拒绝）。
-	CustomPath string                     `json:"custom_path"`
-	Current    string                     `json:"current"`
-	Previous   string                     `json:"previous"`
-	Keep       int                        `json:"keep"`
-	Bundled    bool                       `json:"bundled"` // 有面板自带的核心，可以恢复默认
-	Installed  []installedVersionResponse `json:"installed"`
-	Op         *versionOpResponse         `json:"op"`
-	Last       *versionResultResponse     `json:"last"`
+	CustomPath string `json:"custom_path"`
+	Current    string `json:"current"`
+	Previous   string `json:"previous"`
+	Keep       int    `json:"keep"`
+	Bundled    bool   `json:"bundled"` // 有面板自带的核心，可以恢复默认
+	// BundledVersion 空：刚启动还没认出来，或认不出。
+	BundledVersion string                     `json:"bundled_version"`
+	BundledNewer   bool                       `json:"bundled_newer"`
+	Installed      []installedVersionResponse `json:"installed"`
+	Op             *versionOpResponse         `json:"op"`
+	Last           *versionResultResponse     `json:"last"`
 }
 
 func toVersionsResponse(v core.VersionsView) versionsResponse {
-	out := versionsResponse{CustomPath: v.CustomPath, Current: v.Current, Previous: v.Previous, Keep: v.Keep, Bundled: v.Bundled, Installed: []installedVersionResponse{}}
+	out := versionsResponse{CustomPath: v.CustomPath, Current: v.Current, Previous: v.Previous, Keep: v.Keep, Bundled: v.Bundled, BundledVersion: v.BundledVersion, BundledNewer: v.BundledNewer, Installed: []installedVersionResponse{}}
 	for _, iv := range v.Installed {
 		out.Installed = append(out.Installed, installedVersionResponse{ID: iv.ID, Version: iv.Version, V2RayAPI: iv.V2RayAPI, Source: iv.Source, InstalledAt: iv.InstalledAt, Size: iv.Size})
 	}

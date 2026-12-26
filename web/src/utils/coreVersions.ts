@@ -1,10 +1,13 @@
 import { ApiError } from '../api/client'
-import type { CoreRelease, InstalledVersion, VersionOp, VersionOpKind, VersionResult } from '../api/core'
+import type { CoreRelease, InstalledVersion, ReleaseSource, VersionOp, VersionOpKind, VersionResult } from '../api/core'
 import { errorText } from '../api/errors'
 import { t, tOr } from '../i18n'
 
 /** 官方仓库：它的发行版不带 with_v2ray_api。 */
 export const OFFICIAL_REPO = 'SagerNet/sing-box'
+
+/** 缺省来源：自动编译、带 with_v2ray_api 的核心。与后端的 core.DefaultReleaseSource 一致。 */
+export const DEFAULT_SOURCE: ReleaseSource = { repo: 'KnifelfStudio/cantabox-core', asset: 'sing-box-{version}-{os}-{arch}.tar.gz' }
 
 /** 把 id "1.14.4+0123abcd" 拆成版本号与构建（二进制 sha256 的前 8 位）。认不出时整个当作版本号。 */
 export function splitVersionId(id: string): { version: string; build: string } {

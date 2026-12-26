@@ -23,6 +23,7 @@ import { formatBytes } from '../utils/bytes'
 import { formatDateTime } from '../utils/time'
 import { dangerGhostClass } from '../utils/tone'
 import {
+  DEFAULT_SOURCE,
   OFFICIAL_REPO,
   canDelete,
   installBlocker,
@@ -110,7 +111,6 @@ watch(panel, (open) => {
 const showPrerelease = ref(false)
 const shown = computed(() => (releases.value ? visibleReleases(releases.value.releases, showPrerelease.value).slice(0, 10) : []))
 
-const OFFICIAL_ASSET = 'sing-box-{version}-{os}-{arch}.tar.gz'
 const source = reactive<api.ReleaseSource>({ repo: '', asset: '' })
 watch(releases, (r) => r && Object.assign(source, { repo: r.repo, asset: r.asset }), { immediate: true })
 const sourceDirty = computed(() => !!releases.value && (source.repo !== releases.value.repo || source.asset !== releases.value.asset))
@@ -156,6 +156,13 @@ async function submitSource() {
           <i18n-t keypath="coreVersions.notAdopted" tag="span" scope="global">
             <template #path><code>core/sing-box</code></template>
           </i18n-t>
+        </Notice>
+
+        <Notice v-if="view.bundled_newer" tone="info">
+          {{ t('coreVersions.bundledNewer', { version: view.bundled_version }) }}
+          <template #action>
+            <Button type="button" variant="outline" size="sm" :disabled="busy" @click="askReset">{{ t('coreVersions.useBundled') }}</Button>
+          </template>
         </Notice>
 
         <div v-if="view.op" class="flex items-center gap-2 text-sm">
@@ -306,19 +313,19 @@ async function submitSource() {
                         <form @submit.prevent="submitSource">
                           <FieldGroup>
                             <FormField v-slot="{ id, describedby }" :label="t('coreVersions.repo')" :description="t('coreVersions.repoHint')">
-                              <Input :id="id" v-model="source.repo" placeholder="SagerNet/sing-box" :disabled="sourceBusy" :aria-describedby="describedby" />
+                              <Input :id="id" v-model="source.repo" :placeholder="DEFAULT_SOURCE.repo" :disabled="sourceBusy" :aria-describedby="describedby" />
                             </FormField>
                             <FormField
                               v-slot="{ id, describedby }"
                               :label="t('coreVersions.asset')"
                               :description="t('coreVersions.assetHint', { v: '{version}', os: '{os}', arch: '{arch}' })"
                             >
-                              <Input :id="id" v-model="source.asset" :placeholder="OFFICIAL_ASSET" :disabled="sourceBusy" :aria-describedby="describedby" />
+                              <Input :id="id" v-model="source.asset" :placeholder="DEFAULT_SOURCE.asset" :disabled="sourceBusy" :aria-describedby="describedby" />
                             </FormField>
                             <Notice v-if="sourceError" tone="error">{{ sourceError }}</Notice>
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                              <Button type="button" variant="outline" :disabled="sourceBusy" @click="Object.assign(source, { repo: OFFICIAL_REPO, asset: OFFICIAL_ASSET })">
-                                {{ t('coreVersions.restoreOfficial') }}
+                              <Button type="button" variant="outline" :disabled="sourceBusy" @click="Object.assign(source, DEFAULT_SOURCE)">
+                                {{ t('coreVersions.useDefaultSource') }}
                               </Button>
                               <Button type="submit" :disabled="!sourceDirty || sourceBusy">
                                 <Spinner v-if="sourceBusy" data-icon="inline-start" />

@@ -17,7 +17,7 @@ import { toneDotClass } from '../utils/tone'
 import StatusTag from './StatusTag.vue'
 
 /**
- * 总览顶部的操作栏：核心状态与版本 ｜ 启动或停止、重启 ｜ 日志、备份与恢复、核心版本、面板更新（有新版本时带红点）。
+ * 总览顶部的操作栏：核心状态与版本 ｜ 启动或停止、重启 ｜ 日志、备份与恢复、核心版本、面板更新（后两个有新版本时带红点）。
  * 本身不取数也不执行，只把点击抛给总览（run 是核心启停，open 是打开某个弹窗）；手机宽度除状态外都收进「更多」。
  */
 const props = defineProps<{
@@ -26,6 +26,8 @@ const props = defineProps<{
   /** 正在执行的核心操作；执行期间所有核心按钮禁用。 */
   busy: CoreAction | null
   updateAvailable: boolean
+  /** 面板自带的核心比正在用的新。 */
+  coreUpdateAvailable: boolean
 }>()
 const emit = defineEmits<{ run: [action: CoreAction]; open: [dialog: OverviewDialog] }>()
 
@@ -80,7 +82,7 @@ const dialog = (key: OverviewDialog, icon: Component, alert = false): Action => 
 const dialogActions = computed<Action[]>(() => [
   dialog('logs', FileText),
   dialog('backup', Save),
-  dialog('versions', Tags),
+  dialog('versions', Tags, props.coreUpdateAvailable),
   dialog('update', CloudDownload, props.updateAvailable),
 ])
 
@@ -104,7 +106,7 @@ const all = computed(() => groups.value.flat())
           <Button type="button" variant="outline">
             <Ellipsis />
             {{ t('common.more') }}
-            <span v-if="updateAvailable" class="size-2 rounded-full" :class="toneDotClass('error')" role="img" :aria-label="t('nav.updateAvailable')" :title="t('nav.updateAvailable')" />
+            <span v-if="updateAvailable || coreUpdateAvailable" class="size-2 rounded-full" :class="toneDotClass('error')" role="img" :aria-label="t('nav.updateAvailable')" :title="t('nav.updateAvailable')" />
           </Button>
         </DropdownMenuTrigger>
         <!-- 官方内容宽度与触发钮等宽，六项的文字（英文更长）放不下，让它按内容撑开 -->

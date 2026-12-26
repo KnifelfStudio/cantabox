@@ -78,8 +78,22 @@ type VersionsView struct {
 	Installed  []InstalledVersion
 	Keep       int
 	Bundled    bool // 有面板自带的核心，可以恢复默认
-	Op         *Op
-	Last       *OpResult
+	// BundledVersion 是自带核心的版本号；面板刚启动还没认出来、或认不出时为空。
+	BundledVersion string
+	// BundledNewer：自带的比当前的新。面板升级（换镜像、重跑安装脚本）不动正在用的核心，管理员要自己换上。
+	BundledNewer bool
+	Op           *Op
+	Last         *OpResult
+}
+
+// currentVersion 是当前核心的版本号，没有纳管的核心时为空。
+func (v VersionsView) currentVersion() string {
+	for _, iv := range v.Installed {
+		if iv.ID == v.Current {
+			return iv.Version
+		}
+	}
+	return ""
 }
 
 // AvailableRelease 是来源里的一个版本，标上它与当前核心的关系。
@@ -125,9 +139,10 @@ type Versions struct {
 	busy atomic.Bool // 有操作占着（含请求里还在做的检查）
 	jobs chan job    // 容量 1：busy 保证至多一个
 
-	mu   sync.Mutex
-	op   *Op
-	last *OpResult
+	mu             sync.Mutex
+	op             *Op
+	last           *OpResult
+	bundledVersion string // 见 readBundled
 
 	relMu sync.Mutex // 也让并发的列表请求只发一次 API 请求
 	rel   releaseCache
@@ -164,6 +179,7 @@ func NewVersions(cfg VersionsConfig) (*Versions, error) {
 
 // Run 执行排队的操作，直到 ctx 取消。必须在核心停止之前结束（它会重启核心）。
 func (v *Versions) Run(ctx context.Context) {
+	v.readBundled(ctx)
 	for {
 		select {
 		case <-ctx.Done():
@@ -175,6 +191,26 @@ func (v *Versions) Run(ctx context.Context) {
 			v.finish(j.op, id, err)
 		}
 	}
+}
+
+// readBundled 认出面板自带核心的版本，给"自带的更新"的提示用。它只随面板换新，所以启动时认一次就够；
+// 在后台做，不耽误核心启动。认不出只是没有提示，恢复默认照常会重新检查那个文件。
+func (v *Versions) readBundled(ctx context.Context) {
+	if v.bundled == "" || !fileExists(v.bundled) {
+		return
+	}
+	out, err := readVersion(ctx, v.bundled, firstRunTimeout)
+	ver := ""
+	if err == nil {
+		ver, err = NormalizeVersion(parseVersion(out))
+	}
+	if err != nil {
+		v.log.Warn("read the version of the bundled sing-box", "path", v.bundled, "err", err)
+		return
+	}
+	v.mu.Lock()
+	v.bundledVersion = ver
+	v.mu.Unlock()
 }
 
 // Prepare 在面板启动、拉起核心之前调用一次：清掉上次没收拾的暂存，并纳管已有的核心（见 adopt）。
@@ -261,6 +297,7 @@ func (v *Versions) List(ctx context.Context) (VersionsView, error) {
 	}
 	view := VersionsView{CustomPath: custom, Current: cur, Previous: prev, Installed: all, Keep: v.keep, Bundled: v.bundled != "" && fileExists(v.bundled)}
 	v.mu.Lock()
+	view.BundledVersion = v.bundledVersion
 	if v.op != nil {
 		op := *v.op
 		view.Op = &op
@@ -270,6 +307,9 @@ func (v *Versions) List(ctx context.Context) (VersionsView, error) {
 		view.Last = &last
 	}
 	v.mu.Unlock()
+	if cur := view.currentVersion(); custom == "" && cur != "" && view.BundledVersion != "" {
+		view.BundledNewer = CompareVersions(view.BundledVersion, cur) > 0
+	}
 	return view, nil
 }
 
@@ -312,12 +352,7 @@ func (v *Versions) Releases(ctx context.Context) (ReleaseList, error) {
 	if err != nil {
 		return ReleaseList{}, err
 	}
-	curVersion := ""
-	for _, iv := range view.Installed {
-		if iv.ID == view.Current {
-			curVersion = iv.Version
-		}
-	}
+	curVersion := view.currentVersion()
 
 	v.relMu.Lock()
 	c := v.rel

@@ -86,7 +86,7 @@ cantabox/
 
 ## 关键流程：流量采集
 
-按用户统计流量依赖 sing-box 的 V2Ray API（编译 tag `with_v2ray_api`，官方发行版没有，所以面板要求自编译核心，见 `make core`）。
+按用户统计流量依赖 sing-box 的 V2Ray API（编译 tag `with_v2ray_api`，官方发行版没有，所以面板要求自编译核心，见 `make core`；自动编译好的在 `KnifelfStudio/cantabox-core`）。
 
 1. `Builder` 在核心支持（`core.Features`，从 `sing-box version` 解析）且已分配统计端口（settings 键 `core.stats_port`）时，写入只监听本机的 `experimental.v2ray_api`，统计所有启用用户（sing-box 里的用户名就是用户的名称，统计与在线连接再按名称对回用户 id）；核心不支持就不写这一节，面板照常工作、只是没有流量。
 2. `traffic.Collector` 每 10 秒经 `Source`（`core.StatsSource`，用手写的最小 gRPC 客户端调 `QueryStats`）读各用户的累计值，`diff` 换算成增量：核心重启（Epoch = 进程 PID 变了）后计数从零开始，当前值全算新增；同一次运行里相减，变小按重置处理。
@@ -310,6 +310,7 @@ web/src/
 - Docker Compose 为推荐方式，使用 host 网络和单一数据卷。
 - sing-box 二进制存放在数据卷的版本目录里（`<数据目录>/core/versions/<版本>+<哈希>/`，当前与上一个版本记在 settings），镜像与安装包只内置一个初始版本，放在 `<数据目录>/core/sing-box`（不存在才放）；面板启动时把它复制进版本目录纳管，原文件不动。核心的升级与回滚只操作数据卷，与镜像版本解耦；「恢复默认」换回面板自带的核心：镜像与安装脚本另在 `/usr/local/share/cantabox/sing-box` 放一份（每次换镜像、重跑安装脚本都更新；页面自更新面板只换 `cantabox`，不动它），按上传同一条路复制进版本目录并切换；`core` 里仍保留「`core.binary_path` 键非空就不做版本管理」的内部逻辑（核心的测试靠它指向假的 sing-box），但设置页与 API 已不提供这个入口，升级脚本 `2.sql` 会清掉库里的旧值。
 - 切换版本先用新核心 `check` 当前配置，再在一个事务里改版本记录并重启核心（锁顺序同配置 Apply），健康检查失败则整个回滚、用上一次运行的二进制拉起；保留最近 3 个版本。
-- 内置与升级的核心必须带 `with_v2ray_api` 编译 tag（流量统计依赖它），官方发行版不带，需要自己编译；面板用 `sing-box version` 的 `Tags:` 行检测，没有时流量不可用并在界面提示。升级时不带它的核心默认只安装不切换，要管理员显式接受；主路径是上传自编译的核心，发行版来源（GitHub 仓库与资产名模板）也可改成自己发布的仓库。
+- 内置与升级的核心必须带 `with_v2ray_api` 编译 tag（流量统计依赖它），官方发行版不带，需要自己编译；面板用 `sing-box version` 的 `Tags:` 行检测，没有时流量不可用并在界面提示。升级时不带它的核心默认只安装不切换，要管理员显式接受；主路径是从缺省的发行版来源（`core.DefaultReleaseSource`，即 `KnifelfStudio/cantabox-core`）安装：那个仓库的工作流每天检查上游，检出本仓库用 `make core-dist` 编译新的稳定版，跑过这里的 Go 测试才发布，所以编译 tag 只在本仓库的 `Makefile` 里定义一处，改 `core-dist` 的产物名要两边一起改。也可以上传，或把来源改成别的仓库。
+- 换镜像、重跑安装脚本只更新自带的核心，正在用的不动。面板启动时在后台认出自带核心的版本（`Versions.readBundled`），比当前的新就在 `GET /core/versions` 里给出 `bundled_newer`，页面据此提示换上（走「恢复默认」同一条路）。
 - WireGuard 出站（Warp）要核心带 `with_wireguard`（用户态网络栈 `with_gvisor`，不建网卡、不需要 root），内置的自编译核心已带上；官方发行版本来就带（源码 `release/DEFAULT_BUILD_TAGS`）。核心不带时含 WireGuard 出站的写入被 `check` 拒绝（422 `config_rejected`，原话是没有编译 WireGuard），面板不另做能力探测。
 - Tor 出站：1.14 的核心（1.14.7、1.14.10 都核对过）总是编译了 `tor` 出站（`include/registry.go` 无条件注册；文档里的 `with_embedded_tor` 已没有对应代码），内嵌 tor 没有了，由核心拉起 PATH 里的外部 `tor`，所以不需要编译 tag，但镜像（`apk add tor`）与安装脚本（`ensure_tor`，尽力而为）要装它。`sing-box check` 不检查 tor 是否存在，缺 tor 时是核心启动失败、被 `Manager.Apply` 的健康检查回滚。`data_directory` 固定写相对路径 `tor`（按核心工作目录即 `<数据目录>/core/tor`），不写则每次启动都重新引导 Tor 网络。

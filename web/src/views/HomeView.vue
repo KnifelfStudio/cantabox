@@ -19,6 +19,7 @@ import VitalTile from '../components/VitalTile.vue'
 import { useCore } from '../composables/useCore'
 import { usePanelVersion } from '../composables/usePanelVersion'
 import { useServerStatus } from '../composables/useServerStatus'
+import { getCoreVersions } from '../api/core'
 import type { Metric } from '../api/system'
 import { t } from '../i18n'
 import { formatBytes } from '../utils/bytes'
@@ -48,6 +49,13 @@ watch(
 )
 const close = (visible: boolean) => !visible && (open.value = null)
 
+// 自带的核心比正在用的新时，给「核心版本」加红点。进页面取一次，关掉那个弹窗时再取（可能刚换上）；
+// 取不到就保持原样：弹窗里会显示原因，这里不重复报错。
+const coreUpdate = ref(false)
+const checkCore = () => getCoreVersions().then((v) => (coreUpdate.value = v.bundled_newer), () => {})
+void checkCore()
+watch(open, (_, closed) => closed === 'versions' && void checkCore())
+
 /** 后端读不出来的指标：磁贴显示"读取失败"，它的 0 不是读数。 */
 const unavailable = computed(() => new Set(server.value?.unavailable ?? []))
 
@@ -67,7 +75,7 @@ const tiles = computed<{ key: Metric; label: string; icon: Component; percent: n
   <div class="flex flex-col gap-4 p-4 md:p-6">
     <InboundHealthAlert />
 
-    <OverviewActionBar :core="core" :busy="busy" :update-available="!!panel?.newer" @run="run" @open="open = $event" />
+    <OverviewActionBar :core="core" :busy="busy" :update-available="!!panel?.newer" :core-update-available="coreUpdate" @run="run" @open="open = $event" />
     <Notice v-if="core?.state === 'not_installed'" tone="info">{{ t('core.notInstalled') }}</Notice>
     <Notice v-if="core?.last_error" tone="warning">
       <div class="text-sm opacity-80">{{ t('core.lastError') }}</div>

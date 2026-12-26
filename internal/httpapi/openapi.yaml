@@ -527,7 +527,7 @@ paths:
       operationId: listCoreReleases
       tags: [核心版本]
       summary: 发行版来源上可安装的核心版本
-      description: 来自发行版来源（缺省 GitHub 的 SagerNet/sing-box，结果缓存 10 分钟）。取不到时仍是 200，`error` 非空，页面照样可以手动上传。
+      description: 来自发行版来源（缺省 GitHub 的 KnifelfStudio/cantabox-core，带流量统计，结果缓存 10 分钟）。取不到时仍是 200，`error` 非空，页面照样可以手动上传。
       responses:
         '200':
           description: 发行版列表
@@ -3605,13 +3605,15 @@ components:
         last_error: { type: string }
     CoreVersions:
       type: object
-      required: [custom_path, current, previous, keep, bundled, installed, op, last]
+      required: [custom_path, current, previous, keep, bundled, bundled_version, bundled_newer, installed, op, last]
       properties:
         custom_path: { type: string, description: '非空：设置里指定了核心路径，版本管理不接管' }
         current: { type: string, description: '当前版本 id' }
         previous: { type: string, description: '上一个版本 id，用于回滚' }
         keep: { type: integer, description: '保留的版本数（含当前与上一个）' }
         bundled: { type: boolean, description: '有面板自带的核心，可以恢复默认（`POST /core/versions/reset`）' }
+        bundled_version: { type: string, description: '面板自带核心的版本号；面板刚启动还没认出来、或认不出时为空' }
+        bundled_newer: { type: boolean, description: '自带的核心比当前的新：面板升级不会动正在用的核心，要自己换上' }
         installed:
           type: array
           items: { $ref: '#/components/schemas/InstalledVersion' }
@@ -3653,7 +3655,7 @@ components:
       type: object
       required: [repo, asset]
       properties:
-        repo: { type: string, description: '`owner/repo`，缺省 `SagerNet/sing-box`' }
+        repo: { type: string, description: '`owner/repo`，缺省 `KnifelfStudio/cantabox-core`' }
         asset: { type: string, description: '资产名模板，占位符只认 `{version}`、`{os}`、`{arch}` 且必须含 `{version}`；缺省 `sing-box-{version}-{os}-{arch}.tar.gz`' }
     CoreReleases:
       type: object

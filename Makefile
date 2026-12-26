@@ -4,8 +4,10 @@ GO_FILES := cmd internal web/embed.go docs/embed.go
 # 面板要求的 sing-box 核心：官方发行版没有编译 V2Ray API（with_v2ray_api），而按用户统计流量只能靠它，
 # 所以要自己编译。其余 tag 是七种入站的需要：QUIC（Hysteria2、TUIC、Naive）、uTLS（Reality）；
 # WireGuard 出站（Warp，5.4）要 with_wireguard，它的用户态网络栈要 with_gvisor。
-SING_BOX_VERSION ?= 1.14.10
+SING_BOX_VERSION ?= 1.14.11
 SING_BOX_TAGS := with_v2ray_api,with_quic,with_utls,with_clash_api,with_gvisor,with_wireguard
+# scripts/build-core.sh 从环境变量读这两个
+export SING_BOX_VERSION SING_BOX_TAGS
 CORE_BIN := .tools/sing-box/sing-box
 
 # 面板的版本号，链接进二进制（main.version）：HEAD 恰好是 v* 标签时取它（去掉 v），否则是 dev。
@@ -14,7 +16,7 @@ CORE_BIN := .tools/sing-box/sing-box
 VERSION ?= $(or $(patsubst v%,%,$(shell git describe --tags --exact-match --match 'v*' 2>/dev/null)),dev)
 PANEL_LDFLAGS := -s -w -X main.version=$(VERSION)
 
-.PHONY: build frontend dev test core docker release
+.PHONY: build frontend dev test core core-dist docker release
 
 # 先构建前端（产物内嵌进二进制），再编译单个静态二进制。
 build: frontend
@@ -59,6 +61,19 @@ core:
 	mv .tools/sing-box-build/sing-box $(CORE_BIN)
 	@rmdir .tools/sing-box-build
 
+# 单独发布的核心：dist/core/sing-box-<版本>-linux-<架构>.tar.gz。KnifelfStudio/cantabox-core 的工作流检出本仓库、用它编译每个新的
+# 稳定版并发布，面板「核心版本 → 从 GitHub 安装」缺省从那里取（资产名要与 core.DefaultReleaseSource 的模板一致）。
+CORE_ARCHS ?= amd64 arm64 arm
+
+core-dist:
+	mkdir -p dist/core
+	set -e; for arch in $(CORE_ARCHS); do \
+		mkdir -p .tools/core-linux-$$arch; \
+		sh scripts/build-core.sh $$arch .tools/core-linux-$$arch/sing-box; \
+		tar -czf dist/core/sing-box-$(SING_BOX_VERSION)-linux-$$arch.tar.gz -C .tools/core-linux-$$arch sing-box; \
+	done
+	@ls -l dist/core
+
 # 镜像里的核心版本与 tag 取自上面的变量，免得与 `make core` 的产物不一致。
 docker:
 	docker build --build-arg PANEL_VERSION=$(VERSION) --build-arg SING_BOX_VERSION=$(SING_BOX_VERSION) --build-arg SING_BOX_TAGS=$(SING_BOX_TAGS) -t cantabox:local .
@@ -66,25 +81,15 @@ docker:
 # 非 Docker 安装包：dist/cantabox-linux-<架构>.tar.gz 及其 .sha256，里面是面板、自编译核心和 systemd 单元，
 # 由 scripts/install.sh 安装（INSTALL_BASE_URL 指向放这些文件的地方，或用 --tarball 指定本地文件）。
 # CI 把它们传到对应标签的 Release 草稿上，人工发布后，已安装的面板就能在页面上检查并一键更新（6.5，取 GitHub 给的 sha256）。
-# 核心要交叉编译，go install 在 GOBIN 有值时不允许这样做，所以清掉它。产物位置因构建机而异：交叉编译在
-# $GOPATH/bin/linux_<架构>/，目标就是本机平台（如在 linux/amd64 上打 amd64）时直接在 $GOPATH/bin/。所以给每个架构
-# 一个暂存目录里的 GOPATH（模块缓存仍用原来的，不重复下载），再从里面找出来：两种情况都对，也不会覆盖开发机 $GOPATH/bin 里的 sing-box。
-# 模块缓存的路径要在循环前算好：写成同一条命令的前缀时，有的 sh（如 macOS 的 /bin/sh）会把前面的 GOPATH 带进命令替换，
-# 缓存就落进暂存目录，里面的只读文件让最后的 rm -rf 失败。
 RELEASE_ARCHS ?= amd64 arm64
 
 release: frontend
 	rm -rf dist
 	mkdir -p dist
-	set -e; modcache=$$(go env GOMODCACHE); for arch in $(RELEASE_ARCHS); do \
+	set -e; for arch in $(RELEASE_ARCHS); do \
 		stage=dist/stage-$$arch; mkdir -p $$stage; \
 		GOOS=linux GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags="$(PANEL_LDFLAGS)" -o $$stage/cantabox ./cmd/cantabox; \
-		GOPATH=$(CURDIR)/$$stage/gopath GOMODCACHE="$$modcache" GOBIN= GOOS=linux GOARCH=$$arch CGO_ENABLED=0 \
-			go install -trimpath -tags $(SING_BOX_TAGS) \
-			-ldflags "-s -w -buildid= -X github.com/sagernet/sing-box/constant.Version=$(SING_BOX_VERSION)" \
-			github.com/sagernet/sing-box/cmd/sing-box@v$(SING_BOX_VERSION); \
-		find $$stage/gopath/bin -name sing-box -type f -exec mv {} $$stage/sing-box \; ; \
-		test -f $$stage/sing-box || { echo "sing-box for $$arch not found under $$stage/gopath/bin"; exit 1; }; \
+		sh scripts/build-core.sh $$arch $$stage/sing-box; \
 		cp scripts/cantabox.service $$stage/; \
 		tar -czf dist/cantabox-linux-$$arch.tar.gz -C $$stage cantabox sing-box cantabox.service; \
 		(cd dist && shasum -a 256 cantabox-linux-$$arch.tar.gz > cantabox-linux-$$arch.tar.gz.sha256); \

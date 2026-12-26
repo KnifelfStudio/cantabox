@@ -12,19 +12,20 @@ import (
 	"time"
 )
 
-// SettingReleaseSource 是 settings 里发行版来源的键（JSON 的 ReleaseSourceConfig），缺省为官方仓库。
+// SettingReleaseSource 是 settings 里发行版来源的键（JSON 的 ReleaseSourceConfig），缺省为 DefaultReleaseSource。
 const SettingReleaseSource = "core.release_source"
 
 // ReleaseSourceConfig 说明从哪个 GitHub 仓库的 Releases 取核心、取哪个资产。
-// 官方仓库（SagerNet/sing-box）的发行版不带 with_v2ray_api；要保留流量统计，就指向自己编译并发布的仓库，或者手动上传。
+// 也可以指向官方仓库（SagerNet/sing-box）或自己的仓库；官方发行版不带 with_v2ray_api，换上后没有流量统计。
 type ReleaseSourceConfig struct {
 	Repo string `json:"repo"` // owner/repo
 	// Asset 是资产名模板：{version}（不带 v）、{os}、{arch} 换成本机的值后与资产名逐字比较。
 	Asset string `json:"asset"`
 }
 
-// DefaultReleaseSource 是官方仓库与它的资产命名。
-var DefaultReleaseSource = ReleaseSourceConfig{Repo: "SagerNet/sing-box", Asset: "sing-box-{version}-{os}-{arch}.tar.gz"}
+// DefaultReleaseSource 是自动编译核心的仓库：它的工作流用本仓库的 `make core-dist` 编译每个新的稳定版（带 with_v2ray_api），
+// 通过面板的测试才发布。资产名与官方一致，要与 Makefile 里 core-dist 的产物名对得上。
+var DefaultReleaseSource = ReleaseSourceConfig{Repo: "KnifelfStudio/cantabox-core", Asset: "sing-box-{version}-{os}-{arch}.tar.gz"}
 
 var (
 	// GitHub 的用户名：字母数字与连字符，至多 39 个字符；仓库名：字母数字与 . _ -。它们要拼进 API 的 URL 路径。

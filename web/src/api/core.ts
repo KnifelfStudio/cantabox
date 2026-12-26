@@ -69,6 +69,10 @@ export interface CoreVersions {
   keep: number
   /** 有面板自带的核心，可以恢复默认。 */
   bundled: boolean
+  /** 自带核心的版本号；面板刚启动还没认出来、或认不出时为空。 */
+  bundled_version: string
+  /** 自带的比当前的新。 */
+  bundled_newer: boolean
   installed: InstalledVersion[]
   op: VersionOp | null
   last: VersionResult | null

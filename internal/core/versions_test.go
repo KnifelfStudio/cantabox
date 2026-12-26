@@ -252,7 +252,7 @@ func TestParseReleases(t *testing.T) {
 func TestGitHubSource(t *testing.T) {
 	var gotUA, gotAuth, gotPath string
 	mux := http.NewServeMux()
-	mux.HandleFunc("/repos/SagerNet/sing-box/releases", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/repos/KnifelfStudio/cantabox-core/releases", func(w http.ResponseWriter, r *http.Request) {
 		gotUA, gotAuth, gotPath = r.Header.Get("User-Agent"), r.Header.Get("Authorization"), r.URL.RequestURI()
 		fmt.Fprint(w, `[{"tag_name":"v1.14.5","assets":[{"name":"sing-box-1.14.5-linux-amd64.tar.gz","size":3,"browser_download_url":"x","digest":"sha256:`+strings.Repeat("0", 64)+`"}]}]`)
 	})
@@ -273,7 +273,7 @@ func TestGitHubSource(t *testing.T) {
 	if err != nil || len(rels) != 1 || rels[0].Version != "1.14.5" || rels[0].SHA256 != strings.Repeat("0", 64) {
 		t.Fatalf("Releases = %+v, %v", rels, err)
 	}
-	if gotUA != userAgent || gotAuth != "" || gotPath != "/repos/SagerNet/sing-box/releases?per_page=30" {
+	if gotUA != userAgent || gotAuth != "" || gotPath != "/repos/KnifelfStudio/cantabox-core/releases?per_page=30" {
 		t.Errorf("request UA %q auth %q path %q", gotUA, gotAuth, gotPath)
 	}
 	if _, err := g.Releases(ctx, ReleaseSourceConfig{Repo: "me/limited", Asset: "{version}"}, "linux", "amd64"); err == nil || !strings.Contains(err.Error(), "403") {
@@ -723,6 +723,35 @@ func TestVersionsResetToBundled(t *testing.T) {
 	}
 }
 
+// 面板升级后自带的核心可能比正在用的新（数据目录里的核心不随面板换），要提示；一样新、更旧、认不出版本时不提示。
+func TestVersionsBundledNewer(t *testing.T) {
+	vf := newVersionsFixture(t)
+	vf.prepared() // 当前是 1.0.0
+	broken := filepath.Join(t.TempDir(), "sing-box")
+	if err := os.WriteFile(broken, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name, bin, version string
+		newer              bool
+	}{
+		{"none", "", "", false},
+		{"cannot be read", broken, "", false},
+		{"older", fakeVersionBinary(t, t.TempDir(), "0.9.0", ""), "0.9.0", false},
+		{"same", fakeVersionBinary(t, t.TempDir(), "1.0.0", ""), "1.0.0", false},
+		{"newer", fakeVersionBinary(t, t.TempDir(), "1.0.1", ""), "1.0.1", true},
+	} {
+		v, err := NewVersions(VersionsConfig{Manager: vf.mgr, Source: vf.src, Bundled: tt.bin})
+		if err != nil {
+			t.Fatal(err)
+		}
+		v.readBundled(context.Background())
+		if view, err := v.List(context.Background()); err != nil || view.BundledVersion != tt.version || view.BundledNewer != tt.newer {
+			t.Errorf("%s: version %q, newer %v; want %q, %v", tt.name, view.BundledVersion, view.BundledNewer, tt.version, tt.newer)
+		}
+	}
+}
+
 func TestVersionsCustomBinaryPathIsNotManaged(t *testing.T) {
 	vf := newVersionsFixture(t)
 	ctx := context.Background()
@@ -790,7 +819,7 @@ func TestVersionsInstallFromSource(t *testing.T) {
 		t.Fatalf("install = %+v", r)
 	}
 	view := vf.view()
-	if view.Current != r.ID || view.Previous != adopted || view.Installed[0].Source != "github:SagerNet/sing-box" {
+	if view.Current != r.ID || view.Previous != adopted || view.Installed[0].Source != "github:KnifelfStudio/cantabox-core" {
 		t.Errorf("view = %+v", view)
 	}
 	if st := vf.mgr.Status(ctx); st.Version != "1.5.0" {

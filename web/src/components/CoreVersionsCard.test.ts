@@ -17,7 +17,7 @@ vi.mock('../api/core', () => ({
   deleteCoreVersion: vi.fn(),
 }))
 
-const idle: api.CoreVersions = { custom_path: '', current: '', previous: '', keep: 3, bundled: false, installed: [], op: null, last: null }
+const idle: api.CoreVersions = { custom_path: '', current: '', previous: '', keep: 3, bundled: false, bundled_version: '', bundled_newer: false, installed: [], op: null, last: null }
 const running: api.CoreVersions = { ...idle, op: { kind: 'upload', target: '', stage: 'verifying', started_at: '2026-11-28T00:00:00Z' } }
 
 let app: App
@@ -68,6 +68,28 @@ describe('CoreVersionsCard reset', () => {
     button('恢复默认')!.click()
     await flush()
     expect(api.resetCore).not.toHaveBeenCalled()
+    button('确认')!.click()
+    await flush()
+    expect(api.resetCore).toHaveBeenCalledExactlyOnceWith(false)
+  })
+})
+
+describe('CoreVersionsCard bundled core', () => {
+  // 面板升级不会动正在用的核心：自带的更新时要说出来，一键换上（走与恢复默认同一个确认）。
+  it('offers the bundled core when it is newer than the current one', async () => {
+    await flush()
+    expect(document.body.textContent).not.toContain('1.14.11')
+
+    app.unmount()
+    vi.mocked(api.getCoreVersions).mockResolvedValue({ ...idle, bundled: true, bundled_version: '1.14.11', bundled_newer: true })
+    vi.mocked(api.resetCore).mockResolvedValue(running)
+    app = createApp(CoreVersionsCard).use(i18n)
+    app.mount(el)
+    await flush()
+
+    expect(document.body.textContent).toContain('1.14.11')
+    button('换上')!.click()
+    await flush()
     button('确认')!.click()
     await flush()
     expect(api.resetCore).toHaveBeenCalledExactlyOnceWith(false)

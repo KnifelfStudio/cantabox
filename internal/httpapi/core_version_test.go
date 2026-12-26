@@ -221,7 +221,7 @@ func TestCoreVersionsResponse(t *testing.T) {
 	}
 	rec = hn.do("GET", apiPath+"/core/releases", "", withCookie(cookie))
 	rel := decodeBody[releasesResponse](t, rec)
-	if rec.Code != 200 || rel.Repo != "SagerNet/sing-box" || rel.Error == "" || len(rel.Releases) != 1 || !rel.Releases[0].HasDigest || !rel.Releases[0].Newer {
+	if rec.Code != 200 || rel.Repo != "KnifelfStudio/cantabox-core" || rel.Error == "" || len(rel.Releases) != 1 || !rel.Releases[0].HasDigest || !rel.Releases[0].Newer {
 		t.Fatalf("GET /core/releases = %d %+v", rec.Code, rel)
 	}
 	if strings.Contains(rec.Body.String(), "sha256") {

@@ -59,7 +59,7 @@ sing-box 服务端管理面板，从零构建。单用户（单管理员），�
 - `make dev`：后端（默认 `0.0.0.0:9527`）与 Vite 开发服务器同时运行。Vite 需要面板路径才能转发 `/api`：先跑一次 `make dev-server`，从首次启动日志抄下路径，之后 `PANEL_PATH=<路径> make dev`（后端不在默认端口时再带 `PANEL_LISTEN`）
 - 配置：`-listen` / `PANEL_LISTEN`（缺省监听所有地址，端口取设置里的面板端口；显式指定则锁定端口）、`-data` / `PANEL_DATA_DIR`、`-proxy-protocol` / `PANEL_PROXY_PROTOCOL`（命令行优先于环境变量）；只用于本机联调的 `PANEL_TELEGRAM_API`与 `PANEL_WARP_API`，都只接受回环地址
 - README 的演示截图：`node scripts/screenshots.mjs`（先 `make core`，要本机 Chrome 与 Node 24+；会用演示数据起面板，截完自己清理），界面有明显变化时重拍
-- `make core`：自编译带统计接口的 sing-box（需网络）；`make docker`、`make release` 的细节看 `Makefile`、`Dockerfile`、`scripts/install.sh` 里的注释
+- `make core`：自编译带统计接口的 sing-box（需网络）；`make core-dist` 打出 Linux 各架构的核心包，`KnifelfStudio/cantabox-core` 的工作流靠它自动发布新版核心（面板「从 GitHub 安装」的缺省来源），改目标名或产物名要两边一起改；`make docker`、`make release` 的细节看 `Makefile`、`Dockerfile`、`scripts/install.sh` 里的注释
 - 发版：推送 `v*` 标签，CI（`.github/workflows/docker.yml`）测试通过后推镜像，并建好带安装包的 Release 草稿；更新内容默认是提交标题，改写后手动点发布，面板的一键更新才看得到
 - 丢失密码或面板路径：`cantabox reset-admin [-data DIR]`
 
