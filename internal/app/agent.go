@@ -91,11 +91,11 @@ func (p agentPanel) Routing(ctx context.Context) (agent.Routing, error) {
 	if out.Rules, err = p.routeRules.List(ctx); err != nil {
 		return out, err
 	}
-	final, err := p.routeRules.Settings(ctx)
+	settings, err := p.routeRules.Settings(ctx)
 	if err != nil {
 		return out, err
 	}
-	out.Final = final.Final
+	out.Final, out.BlockPrivate = settings.Final, settings.BlockPrivate
 	if out.DNSServers, err = p.dns.Servers(ctx); err != nil {
 		return out, err
 	}

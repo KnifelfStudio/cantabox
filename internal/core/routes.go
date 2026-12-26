@@ -98,7 +98,7 @@ func renderPorts(m route.Match, _ map[int64]string, out map[string]any) {
 // 一条规则不该拖垮全部入站。也不把它的其他条件单独留下：那会让规则比写的范围更窄，拒绝的规则就漏掉了一部分流量。
 // 规则集下载到之后由 rules.Updater 通知 app 重新 Apply，规则随之上线；之后内容的更新由 sing-box 自己监视文件重新加载。
 //
-// 没有输出任何规则、兜底是内置的 direct、也没有 dns 一节时返回 nil：配置里没有 route 一节，与 5.2 之前逐字节相同。
+// 没有输出任何规则、兜底是内置的 direct、没有 dns 一节、也没开"禁止访问内网与本机"时返回 nil：配置里没有 route 一节，与 5.2 之前逐字节相同。
 //
 // 几条动作由这里按需插入，用户不用写：
 //   - sniff：有规则按域名类条件或协议匹配、或要接管客户端的 DNS 时放在最前面。按协议匹配只能靠嗅探；客户端以 IP 为目标时
@@ -114,18 +114,30 @@ func renderPorts(m route.Match, _ map[int64]string, out map[string]any) {
 //     但之后的出站拨的是解析出的 IP：直连如此，socks 等代理出站同样收到 IP 而不是域名（1.14.4 的 route/conn.go），
 //     解析失败的连接会被拒绝（sing-box 的行为）。
 //
+// 设置里开了"禁止访问内网与本机"时，最后（用户的规则之后、兜底之前）再加一条拒绝：代理用户本来能经兜底的直连
+// 访问服务器自己的 127.0.0.1 与内网（数据库、核心的统计接口、云主机的元数据）。排在用户的规则之后，是为了能写规则开例外；
+// 代价是用户自己写的宽泛的直连规则也先命中、绕过它。用内置的 ip_is_private 而不是 geoip 规则集：规则集没下载到的规则会被略去，
+// 防护不能这样失效；它不含 100.64.0.0/10（CGNAT，Tailscale 与部分云的内部服务在用），所以另外写上。
+// 兜底从本机出去时先 resolve，否则解析到内网的域名（localhost、把自己的域名指向 127.0.0.1）能绕过它；兜底只经代理出去时不解析：
+// 域名由上游解析，到不了本机，提前解析反而让上游只收到 IP（Tor 还会把要访问的域名泄露给本机的 DNS）。
+// UDP 只在会话的第一个包匹配规则（sing-box 的行为），之后发往别处的包拦不住。
+//
 // 有 dns 一节时 default_domain_resolver 写成内置的 local（sing-box 1.14 在有两个以上 DNS 服务器时缺了它拒绝启动）：
 // 它解析出站自己的服务器地址（如 socks 上游写的域名）。不用兜底服务器，是因为兜底经 detour 走某个出站时，
 // 那个出站要靠兜底才能解析自己的地址、兜底又要靠它才能连上；local 没有 detour，不会成环。
 // 客户端连接的目标：有 DNS 规则时由 resolve 经规则与兜底解析；没有时由直连出站的 domain_resolver（兜底服务器，见 buildOutbounds）
 // 解析，代理出站照旧把域名交给上游。
-func (b Builder) buildRoute(ctx context.Context, q store.Querier, dns dnsPlan) (*routeSection, error) {
+func (b Builder) buildRoute(ctx context.Context, q store.Querier, dns dnsPlan, outbounds []route.Outbound) (*routeSection, error) {
 	rs := store.NewRouteRules(q)
 	all, err := rs.List(ctx)
 	if err != nil {
 		return nil, err
 	}
 	final, err := rs.Final(ctx)
+	if err != nil {
+		return nil, err
+	}
+	blockPrivate, err := rs.BlockPrivate(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -142,7 +154,7 @@ func (b Builder) buildRoute(ctx context.Context, q store.Querier, dns dnsPlan) (
 		}
 	}
 	b.ruleSkips.report(results)
-	if len(emitted) == 0 && final == route.BuiltinDirect && !dns.on {
+	if len(emitted) == 0 && final == route.BuiltinDirect && !dns.on && !blockPrivate {
 		return nil, nil
 	}
 	sec := &routeSection{Final: final}
@@ -176,6 +188,12 @@ func (b Builder) buildRoute(ctx context.Context, q store.Querier, dns dnsPlan) (
 			}
 		}
 	}
+	if blockPrivate {
+		if !resolved && exitsLocally(final, outbounds) {
+			sec.Rules = append(sec.Rules, map[string]any{"action": "resolve"})
+		}
+		sec.Rules = append(sec.Rules, map[string]any{"ip_is_private": true, "ip_cidr": []string{"100.64.0.0/10"}, "action": "reject"})
+	}
 	for _, s := range dns.sets {
 		if !slices.Contains(sets, s) {
 			sets = append(sets, s)
@@ -185,6 +203,17 @@ func (b Builder) buildRoute(ctx context.Context, q store.Querier, dns dnsPlan) (
 		sec.RuleSet = append(sec.RuleSet, map[string]any{"type": "local", "tag": s.Tag(), "format": "binary", "path": b.ruleSets.Path(s, rules.SRS)})
 	}
 	return sec, nil
+}
+
+// exitsLocally 判断交给 tag 的连接会不会直接从本机出去：内置的 direct、直连出站，或成员里有它们的分组（成员由核心或测速选，
+// 所以有一个就算）。出站之间没有环（route 在写入时检查）。
+func exitsLocally(tag string, all []route.Outbound) bool {
+	if tag == route.BuiltinDirect {
+		return true
+	}
+	i := slices.IndexFunc(all, func(o route.Outbound) bool { return o.Tag == tag })
+	return i >= 0 && (all[i].Type == route.Direct ||
+		slices.ContainsFunc(all[i].Options.Members, func(m string) bool { return exitsLocally(m, all) }))
 }
 
 // missingRuleSet 说明规则为什么还不能进配置（引用的规则集没下载到）；能进时返回 nil。

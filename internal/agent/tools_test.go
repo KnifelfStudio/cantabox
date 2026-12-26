@@ -60,9 +60,9 @@ func secretPanel() *fakePanel {
 			Options:   inbound.Options{PSK: "SECRET-psk", ObfsPassword: "SECRET-obfs"},
 		}},
 		routing: Routing{
-			Outbounds:  []route.Outbound{{Tag: "up", Type: "socks", SealedKey: "SECRET-sealed", Options: route.Options{Server: "SECRET-server", Username: "SECRET-user", Password: "SECRET-pass", PrivateKey: "SECRET-wg"}}},
-			Rules:      []route.Rule{{Name: "r1", Enabled: true, Match: route.Match{DomainSuffix: []string{"google.com"}}, Action: route.ActionRoute, Outbound: "up"}},
-			Final:      "direct",
+			Outbounds: []route.Outbound{{Tag: "up", Type: "socks", SealedKey: "SECRET-sealed", Options: route.Options{Server: "SECRET-server", Username: "SECRET-user", Password: "SECRET-pass", PrivateKey: "SECRET-wg"}}},
+			Rules:     []route.Rule{{Name: "r1", Enabled: true, Match: route.Match{DomainSuffix: []string{"google.com"}}, Action: route.ActionRoute, Outbound: "up"}},
+			Final:     "direct", BlockPrivate: true,
 			DNSServers: []route.DNSServer{{Tag: "doh", Type: "https", Options: route.DNSOptions{Server: "1.1.1.1", Path: "/SECRET-nextdns"}}},
 			DNS:        route.DNSSettings{Final: "doh"},
 		},
@@ -93,7 +93,7 @@ func TestToolsLeakNoSecrets(t *testing.T) {
 		}
 	}
 	// 管理员配的路由条件照原样给。
-	for _, want := range []string{`"port":8443`, `"transport":"ws"`, `"google.com"`, "[user#3]", `"tag":"up"`, `"version":"1.14.7"`} {
+	for _, want := range []string{`"port":8443`, `"transport":"ws"`, `"google.com"`, "[user#3]", `"tag":"up"`, `"version":"1.14.7"`, `"block_private":true`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("tool output lacks %q:\n%s", want, out)
 		}

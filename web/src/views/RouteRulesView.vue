@@ -15,7 +15,7 @@ import { useRouteRules } from '../composables/useRouteRules'
 import { t } from '../i18n'
 import { fromRule, reorderErrorText, summarizeRule, targetMissing, toRuleInput, type RuleDraft } from '../utils/routeRules'
 
-const { rules, catalog, settings, inbounds, users, protocols, loaded, loadError, load, create, update, setEnabled, remove, move, saveFinal } = useRouteRules()
+const { rules, catalog, settings, inbounds, users, protocols, loaded, loadError, load, create, update, setEnabled, remove, move, saveSettings } = useRouteRules()
 void load()
 
 const dialogOpen = ref(false)
@@ -70,7 +70,7 @@ const settingsOpen = ref(false)
 
 const subtitle = (r: RouteRule) =>
   summarizeRule(r, catalog.value, inbounds.value, users.value) + (targetMissing(r, r.outbound, settings.value.outbounds) ? t('routeRules.missingOutbound') : '')
-const fallback = computed(() => t('routeRules.fallback', { final: settings.value.final }))
+const fallback = computed(() => t(settings.value.block_private ? 'routeRules.fallbackBlocked' : 'routeRules.fallback', { final: settings.value.final }))
 const actionLabels = computed(() => ({ route: t('routeRules.actions.route'), reject: t('routeRules.actions.reject') }))
 </script>
 
@@ -85,6 +85,8 @@ const actionLabels = computed(() => ({ route: t('routeRules.actions.route'), rej
       </template>
     </Notice>
     <Notice v-if="actionError" tone="error" closable @close="actionError = ''">{{ actionError }}</Notice>
+    <!-- 新装默认开着；只有升级上来的（或自己关掉的）才会看到。 -->
+    <Notice v-if="loaded && !settings.block_private" tone="warning">{{ t('routeRules.privateOpen') }}</Notice>
 
     <SectionCard v-if="loaded">
       <div class="mb-4 flex flex-wrap items-center gap-2">
@@ -109,7 +111,10 @@ const actionLabels = computed(() => ({ route: t('routeRules.actions.route'), rej
         @edit="openEdit"
         @delete="deleteTarget = $event"
       />
-      <p v-else class="text-sm text-muted-foreground">{{ t('routeRules.empty', { final: settings.final }) }}</p>
+      <div v-else class="flex flex-col gap-1 text-sm text-muted-foreground">
+        <p>{{ t('routeRules.empty') }}</p>
+        <p>{{ fallback }}</p>
+      </div>
     </SectionCard>
     <div v-else-if="!loadError" class="flex flex-col gap-3">
       <Skeleton v-for="i in 3" :key="i" class="h-5 w-full" />
@@ -132,7 +137,7 @@ const actionLabels = computed(() => ({ route: t('routeRules.actions.route'), rej
     :submit="save"
   />
 
-  <RouteSettingsDialog v-model="settingsOpen" :final="settings.final" :outbounds="settings.outbounds" :submit="saveFinal" />
+  <RouteSettingsDialog v-model="settingsOpen" :final="settings.final" :block-private="settings.block_private" :outbounds="settings.outbounds" :submit="saveSettings" />
 
   <ConfirmDeleteDialog :open="deleteTarget !== null" :title="t('routeRules.deleteTitle')" :confirm="confirmDelete" @close="deleteTarget = null">
     <template v-if="deleteTarget">{{ t('routeRules.deleteText', { rule: subtitle(deleteTarget) }) }}</template>

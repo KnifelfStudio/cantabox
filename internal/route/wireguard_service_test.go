@@ -119,7 +119,7 @@ func TestWireGuardIsReferencedLikeAnyOutbound(t *testing.T) {
 	if _, err := rules.Create(ctx, route.Rule{Name: "ai", Match: route.Match{DomainSuffix: []string{"openai.com"}}, Action: route.ActionRoute, Outbound: "warp"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := rules.UpdateSettings(ctx, route.Settings{Final: "warp"}); err != nil {
+	if _, err := rules.UpdateSettings(ctx, route.SettingsInput{Final: "warp"}); err != nil {
 		t.Fatal(err)
 	}
 	var ce *route.ConflictError

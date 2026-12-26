@@ -215,10 +215,20 @@ func samePermutation(ids, have []int64) error {
 	return nil
 }
 
-// Settings 是路由的全局设置：兜底出站，以及可以选作兜底的出站（内置的 direct 在前）。
+// Settings 是路由的全局设置：兜底出站、是否禁止访问内网与本机，以及可以选作兜底的出站（内置的 direct 在前）。
 type Settings struct {
-	Final     string   `json:"final"`
-	Outbounds []string `json:"outbounds"` // 只读：PUT 时忽略
+	Final string `json:"final"`
+	// BlockPrivate：没有规则命中的连接，目标是服务器的内网或本机时拒绝。
+	BlockPrivate bool     `json:"block_private"`
+	Outbounds    []string `json:"outbounds"`
+}
+
+// SettingsInput 是改设置的请求。
+type SettingsInput struct {
+	Final string `json:"final"` // 空即内置的 direct
+	// BlockPrivate 省略时保持原值：它是防护，升级前打开的旧页面只交 final，不能因此悄悄关掉它。
+	BlockPrivate *bool    `json:"block_private"`
+	Outbounds    []string `json:"outbounds"` // 只读字段，忽略：允许把读到的设置原样交回来
 }
 
 // Settings 返回当前设置。
@@ -231,6 +241,10 @@ func settingsOf(ctx context.Context, st Store) (Settings, error) {
 	if err != nil {
 		return Settings{}, err
 	}
+	blockPrivate, err := st.Rules().BlockPrivate(ctx)
+	if err != nil {
+		return Settings{}, err
+	}
 	all, err := st.List(ctx)
 	if err != nil {
 		return Settings{}, fmt.Errorf("list outbounds: %w", err)
@@ -239,11 +253,11 @@ func settingsOf(ctx context.Context, st Store) (Settings, error) {
 	for _, o := range all {
 		tags = append(tags, o.Tag)
 	}
-	return Settings{Final: final, Outbounds: tags}, nil
+	return Settings{Final: final, BlockPrivate: blockPrivate, Outbounds: tags}, nil
 }
 
-// UpdateSettings 整体替换设置（现在只有兜底出站）。兜底出站必须存在：sing-box 找不到它就起不来。
-func (s *RuleService) UpdateSettings(ctx context.Context, v Settings) (Settings, error) {
+// UpdateSettings 改设置。兜底出站必须存在：sing-box 找不到它就起不来。
+func (s *RuleService) UpdateSettings(ctx context.Context, v SettingsInput) (Settings, error) {
 	var out Settings
 	err := s.write(ctx, func(st Store) error {
 		if v.Final == "" {
@@ -257,6 +271,11 @@ func (s *RuleService) UpdateSettings(ctx context.Context, v Settings) (Settings,
 		}
 		if err := st.Rules().SetFinal(ctx, v.Final); err != nil {
 			return err
+		}
+		if v.BlockPrivate != nil {
+			if err := st.Rules().SetBlockPrivate(ctx, *v.BlockPrivate); err != nil {
+				return err
+			}
 		}
 		var err error
 		out, err = settingsOf(ctx, st)

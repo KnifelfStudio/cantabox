@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -230,6 +231,12 @@ func TestBuilderWithoutRoutesIsUnchanged(t *testing.T) {
 				t.Fatal(err)
 			}
 		},
+		"private addresses allowed again": func(db *store.DB) {
+			rs := store.NewRouteRules(db)
+			if err := errors.Join(rs.SetBlockPrivate(ctx, true), rs.SetBlockPrivate(ctx, false)); err != nil {
+				t.Fatal(err)
+			}
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			db := newBuilderDB(t)
@@ -241,6 +248,41 @@ func TestBuilderWithoutRoutesIsUnchanged(t *testing.T) {
 			}
 			if !bytes.Equal(got, want) {
 				t.Errorf("config changed:\n%s\nwant\n%s", got, want)
+			}
+		})
+	}
+}
+
+// 禁止访问内网与本机：规则排在用户的规则之后（用户因此能在前面加例外），兜底从本机出去时先解析域名（否则指向内网的域名能绕过去），
+// 兜底是代理时不解析：域名照旧交给上游，解析反而会让上游只收到 IP（Tor 还会泄露 DNS）。
+func TestBuilderBlocksPrivate(t *testing.T) {
+	resolve := map[string]any{"action": "resolve"}
+	block := map[string]any{"ip_is_private": true, "ip_cidr": list("100.64.0.0/10"), "action": "reject"}
+	tests := []struct {
+		name  string
+		rules []route.Rule
+		final string
+		want  map[string]any
+	}{
+		{"alone", nil, "direct", map[string]any{"final": "direct", "rules": list(resolve, block)}},
+		{"after the user's rules", []route.Rule{via("direct", route.Match{Port: []string{"9527"}})}, "direct",
+			map[string]any{"final": "direct", "rules": list(map[string]any{"port": list(9527.0), "action": "route", "outbound": "direct"}, resolve, block)}},
+		{"resolves only once", []route.Rule{via("direct", route.Match{IPCIDR: []string{"127.0.0.1/32"}})}, "direct",
+			map[string]any{"final": "direct", "rules": list(resolve, map[string]any{"ip_cidr": list("127.0.0.1/32"), "action": "route", "outbound": "direct"}, block)}},
+		{"final is a proxy", nil, "socks-plain", map[string]any{"final": "socks-plain", "rules": list(block)}},
+		{"final is a group with a direct member", nil, "auto", map[string]any{"final": "auto", "rules": list(resolve, block)}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db := newBuilderDB(t)
+			seedOutbounds(t, db, allOutbounds)
+			seedRules(t, db, tt.rules)
+			rs := store.NewRouteRules(db)
+			if err := errors.Join(rs.SetFinal(context.Background(), tt.final), rs.SetBlockPrivate(context.Background(), true)); err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := buildRoute(t, Builder{}, db); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("route = %v\nwant    %v", got, tt.want)
 			}
 		})
 	}
@@ -301,7 +343,7 @@ func TestBuilderRoutesPassRealSingBoxCheck(t *testing.T) {
 		via("socks-auth", route.Match{Users: []int64{1, 42}, DomainSuffix: []string{"y.ai"}, Inbound: []int64{1}}),
 		reject(route.Match{GeoSite: []string{"tld-not-cn"}}),
 	})
-	if err := store.NewRouteRules(db).SetFinal(ctx, "pick"); err != nil {
+	if err := errors.Join(store.NewRouteRules(db).SetFinal(ctx, "pick"), store.NewRouteRules(db).SetBlockPrivate(ctx, true)); err != nil {
 		t.Fatal(err)
 	}
 	out, err := Builder{ruleSets: cache}.Build(ctx, db, Features{})

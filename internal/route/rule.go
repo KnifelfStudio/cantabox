@@ -26,6 +26,10 @@ const (
 // SettingFinal 是 settings 里兜底出站的键：没有规则命中的流量走它。缺失时是内置的 direct，与 5.2 之前一致。
 const SettingFinal = "route.final"
 
+// SettingBlockPrivate 是 settings 里"禁止访问内网与本机"的键，"1" 为开。缺失即关：升级上来的库不改行为，
+// 新装在首次启动时写成开（见 app.ensurePanelPath）。规则由 core.Builder 生成，不在规则表里。
+const SettingBlockPrivate = "route.block_private"
+
 // Rule 是一条服务端路由规则。规则自上而下匹配，第一条命中的生效，顺序就是列表的顺序（按 position 存，见 store）。
 // 落库时 Match 是一列 JSON，同一套 json 标签也是 HTTP API 的形状。
 type Rule struct {

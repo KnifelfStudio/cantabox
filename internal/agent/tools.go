@@ -45,12 +45,14 @@ type ServerStatus struct {
 
 // Routing 是出站、路由规则与 DNS。
 type Routing struct {
-	Outbounds  []route.Outbound
-	Rules      []route.Rule
-	Final      string
-	DNSServers []route.DNSServer
-	DNSRules   []route.DNSRule
-	DNS        route.DNSSettings
+	Outbounds []route.Outbound
+	Rules     []route.Rule
+	Final     string
+	// BlockPrivate：没有规则命中的连接，目标是服务器的内网或本机时拒绝。
+	BlockPrivate bool
+	DNSServers   []route.DNSServer
+	DNSRules     []route.DNSRule
+	DNS          route.DNSSettings
 }
 
 const (
@@ -178,7 +180,9 @@ type routingView struct {
 	Outbounds []outboundView `json:"outbounds"`
 	Rules     []ruleView     `json:"rules"`
 	Final     string         `json:"final"`
-	DNS       dnsView        `json:"dns"`
+	// BlockPrivate：规则都没命中、目标是服务器的内网或本机的连接会被拒绝。
+	BlockPrivate bool    `json:"block_private"`
+	DNS          dnsView `json:"dns"`
 }
 
 // toolset 是一次对话里的工具：打码器整段对话共用一个，同一个地址前后是同一个占位符。
@@ -378,7 +382,7 @@ func (t *toolset) routing(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	v := routingView{Outbounds: []outboundView{}, Rules: []ruleView{}, Final: r.Final, DNS: dnsView{
+	v := routingView{Outbounds: []outboundView{}, Rules: []ruleView{}, Final: r.Final, BlockPrivate: r.BlockPrivate, DNS: dnsView{
 		Servers: []dnsServerView{}, Rules: []ruleView{}, Final: r.DNS.Final, Strategy: r.DNS.Strategy,
 		HijackDNS: r.DNS.HijackDNS, FakeIPEnabled: r.DNS.FakeIP.Enabled,
 	}}

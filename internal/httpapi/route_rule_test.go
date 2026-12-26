@@ -65,7 +65,7 @@ func TestRouteRuleRoutes(t *testing.T) {
 		if rec := hn.do("GET", apiPath+"/route-rules/conditions", "", opt); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"id":"geosite"`) || !strings.Contains(rec.Body.String(), `"group":"destination"`) || !strings.Contains(rec.Body.String(), `"id":"users","label":"用户","kind":"users","group":"user"`) {
 			t.Errorf("%s: conditions = %d %s", name, rec.Code, rec.Body)
 		}
-		if rec := hn.do("GET", apiPath+"/route/settings", "", opt); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"final":"direct","outbounds":["direct","up"]`) {
+		if rec := hn.do("GET", apiPath+"/route/settings", "", opt); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"final":"direct","block_private":false,"outbounds":["direct","up"]`) {
 			t.Errorf("%s: settings = %d %s", name, rec.Code, rec.Body)
 		}
 	}

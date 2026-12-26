@@ -241,10 +241,10 @@ func TestRuleServiceReferences(t *testing.T) {
 	if v, err := rs.Settings(ctx); err != nil || v.Final != "direct" || !slices.Equal(v.Outbounds, []string{"direct", "up", "spare"}) {
 		t.Errorf("default settings = %+v, %v", v, err)
 	}
-	if _, err := rs.UpdateSettings(ctx, route.Settings{Final: "nope"}); !errors.As(err, &input) {
+	if _, err := rs.UpdateSettings(ctx, route.SettingsInput{Final: "nope"}); !errors.As(err, &input) {
 		t.Errorf("final pointing nowhere = %v", err)
 	}
-	if v, err := rs.UpdateSettings(ctx, route.Settings{Final: "spare", Outbounds: []string{"ignored"}}); err != nil || v.Final != "spare" || len(v.Outbounds) != 3 {
+	if v, err := rs.UpdateSettings(ctx, route.SettingsInput{Final: "spare", Outbounds: []string{"ignored"}}); err != nil || v.Final != "spare" || len(v.Outbounds) != 3 {
 		t.Errorf("set final = %+v, %v", v, err)
 	}
 	if err := rs.Delete(ctx, off.ID); err != nil {
@@ -253,11 +253,34 @@ func TestRuleServiceReferences(t *testing.T) {
 	if err := outs.Delete(ctx, spare.ID); !errors.As(err, &conflict) || !strings.Contains(err.Error(), "the final outbound") {
 		t.Errorf("delete the final outbound = %v", err)
 	}
-	if v, err := rs.UpdateSettings(ctx, route.Settings{}); err != nil || v.Final != "direct" {
+	if v, err := rs.UpdateSettings(ctx, route.SettingsInput{}); err != nil || v.Final != "direct" {
 		t.Errorf("empty final = %+v, %v", v, err)
 	}
 	if err := outs.Delete(ctx, spare.ID); err != nil {
 		t.Errorf("delete after the final moved away = %v", err)
+	}
+}
+
+// 禁止访问内网与本机：没设置过是关；请求里省略它（升级前打开的旧页面只交 final）时保持原值，不能悄悄关掉防护。
+func TestRuleServiceBlockPrivate(t *testing.T) {
+	ctx := context.Background()
+	_, rs, tx, _ := newRouteServices(t)
+	yes, no := true, false
+	for i, step := range []struct {
+		in   *bool
+		want bool
+	}{{nil, false}, {&yes, true}, {nil, true}, {&no, false}} {
+		v, err := rs.UpdateSettings(ctx, route.SettingsInput{Final: "direct", BlockPrivate: step.in})
+		if err != nil || v.BlockPrivate != step.want {
+			t.Errorf("step %d: %+v, %v; want block_private %v", i, v, err, step.want)
+		}
+	}
+	tx.applyErr = errors.New("rejected")
+	if _, err := rs.UpdateSettings(ctx, route.SettingsInput{BlockPrivate: &yes}); err == nil {
+		t.Error("a rejected config was saved")
+	}
+	if v, err := rs.Settings(ctx); err != nil || v.BlockPrivate {
+		t.Errorf("after a rejected write: %+v, %v", v, err)
 	}
 }
 
@@ -288,7 +311,7 @@ func TestRuleServiceRollsBackWhenApplyFails(t *testing.T) {
 		"disable": func() error { _, err := rs.SetEnabled(ctx, a.ID, false); return err }(),
 		"delete":  rs.Delete(ctx, a.ID),
 		"reorder": func() error { _, err := rs.Reorder(ctx, []int64{b.ID, a.ID}); return err }(),
-		"final":   func() error { _, err := rs.UpdateSettings(ctx, route.Settings{Final: "direct"}); return err }(),
+		"final":   func() error { _, err := rs.UpdateSettings(ctx, route.SettingsInput{Final: "direct"}); return err }(),
 	} {
 		if err == nil {
 			t.Errorf("%s succeeded", name)

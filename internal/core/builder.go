@@ -125,7 +125,7 @@ func (b Builder) Build(ctx context.Context, q store.Querier, f Features) ([]byte
 	if err != nil {
 		return nil, err
 	}
-	rt, err := b.buildRoute(ctx, q, plan)
+	rt, err := b.buildRoute(ctx, q, plan, obs)
 	if err != nil {
 		return nil, err
 	}

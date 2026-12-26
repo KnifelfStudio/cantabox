@@ -18,7 +18,7 @@ type RouteRuleService interface {
 	Delete(ctx context.Context, id int64) error
 	Reorder(ctx context.Context, ids []int64) ([]route.Rule, error)
 	Settings(ctx context.Context) (route.Settings, error)
-	UpdateSettings(ctx context.Context, v route.Settings) (route.Settings, error)
+	UpdateSettings(ctx context.Context, v route.SettingsInput) (route.Settings, error)
 }
 
 func (s *server) handleRouteRuleConditions(w http.ResponseWriter, _ *http.Request, _ auth.Principal) {
@@ -150,7 +150,7 @@ func (s *server) handleGetRouteSettings(w http.ResponseWriter, r *http.Request, 
 }
 
 func (s *server) handleUpdateRouteSettings(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
-	var v route.Settings
+	var v route.SettingsInput
 	if err := decodeJSON(w, r, &v); err != nil {
 		s.writeError(w, r, err)
 		return

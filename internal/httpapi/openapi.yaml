@@ -2148,7 +2148,7 @@ paths:
     get:
       operationId: getRouteSettings
       tags: [路由规则]
-      summary: 路由设置（兜底出站）
+      summary: 路由设置（兜底出站、禁止访问内网与本机）
       description: 没有规则命中的流量走兜底出站，缺省 `direct`。`outbounds` 是可以选作兜底的出站（内置的在前）。
       responses:
         '200':
@@ -2160,8 +2160,8 @@ paths:
     put:
       operationId: updateRouteSettings
       tags: [路由规则]
-      summary: 修改兜底出站
-      description: 只认登录会话。`final` 必须是存在的出站；`outbounds` 是只读字段，提交时忽略。
+      summary: 修改路由设置
+      description: 只认登录会话。`final` 必须是存在的出站；`block_private` 省略时保持原值；`outbounds` 是只读字段，提交时忽略。
       security:
         - sessionCookie: []
       x-session-only: true
@@ -4181,6 +4181,7 @@ components:
       required: [final]
       properties:
         final: { type: string, description: '兜底出站 tag，缺省 `direct`' }
+        block_private: { type: boolean, description: '禁止代理用户访问服务器的内网与本机：没有规则命中的连接，目标是这些地址时拒绝。PUT 时省略即保持原值' }
         outbounds: { type: array, items: { type: string }, readOnly: true, description: '可以选作兜底的出站（内置的在前）；PUT 时忽略' }
     SubscriptionRuleTarget:
       type: string

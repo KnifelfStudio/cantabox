@@ -32,6 +32,8 @@ type RuleStore interface {
 	Reorder(ctx context.Context, ids []int64) error
 	Final(ctx context.Context) (string, error) // 没设置过是 BuiltinDirect
 	SetFinal(ctx context.Context, tag string) error
+	BlockPrivate(ctx context.Context) (bool, error) // 没设置过是 false
+	SetBlockPrivate(ctx context.Context, on bool) error
 	InboundIDs(ctx context.Context) ([]int64, error) // 现有入站（含停用的），规则引用的入站必须在其中
 	UserIDs(ctx context.Context) ([]int64, error)    // 现有用户（含停用、暂停的），规则引用的用户必须在其中（5.5）
 }

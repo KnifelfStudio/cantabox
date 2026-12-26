@@ -62,9 +62,15 @@ export interface RouteRuleCatalog {
   builtin: string[]
 }
 
-/** 兜底出站，以及可以选作兜底的出站（只读，内置的在前）。 */
-export interface RouteSettings {
+export interface RouteSettingsInput {
+  /** 兜底出站。 */
   final: string
+  /** 禁止代理用户访问服务器的内网与本机。 */
+  block_private: boolean
+}
+
+/** 路由设置，以及可以选作兜底的出站（只读，内置的在前）。 */
+export interface RouteSettings extends RouteSettingsInput {
   outbounds: string[]
 }
 
@@ -76,4 +82,4 @@ export const setRouteRuleEnabled = (id: number, enabled: boolean) => request<Rou
 export const deleteRouteRule = (id: number) => request<void>('DELETE', `route-rules/${id}`)
 export const reorderRouteRules = (ids: number[]) => request<RouteRule[]>('PUT', 'route-rules/order', { ids })
 export const getRouteSettings = () => request<RouteSettings>('GET', 'route/settings')
-export const updateRouteSettings = (final: string) => request<RouteSettings>('PUT', 'route/settings', { final })
+export const updateRouteSettings = (input: RouteSettingsInput) => request<RouteSettings>('PUT', 'route/settings', input)

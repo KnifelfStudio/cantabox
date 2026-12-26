@@ -71,7 +71,7 @@ var (
 func TestBootstrapShowsCredentialsOnce(t *testing.T) {
 	ctx := context.Background()
 	var first, second bytes.Buffer
-	_, settings, svc := testStack(t, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	db, settings, svc := testStack(t, slog.New(slog.NewTextHandler(io.Discard, nil)))
 
 	path1, err := bootstrap(ctx, settings, svc, slog.New(slog.NewTextHandler(&first, nil)))
 	if err != nil {
@@ -82,6 +82,10 @@ func TestBootstrapShowsCredentialsOnce(t *testing.T) {
 		t.Fatalf("second bootstrap: %v", err)
 	}
 
+	// 新装默认禁止代理用户访问服务器的内网与本机。
+	if on, err := store.NewRouteRules(db).BlockPrivate(ctx); err != nil || !on {
+		t.Errorf("block private on a fresh install = %v, %v", on, err)
+	}
 	if path1 != path2 {
 		t.Errorf("panel path changed between starts: %q -> %q", path1, path2)
 	}
@@ -105,6 +109,22 @@ func TestBootstrapShowsCredentialsOnce(t *testing.T) {
 		if strings.Contains(second.String(), secret) {
 			t.Errorf("second start logged %q: %s", secret, second.String())
 		}
+	}
+}
+
+// 升级上来的库（已有面板路径）不改行为：代理用户能不能访问内网由管理员自己决定，页面会提示。
+func TestBootstrapKeepsPrivateAccessOnUpgrade(t *testing.T) {
+	ctx := context.Background()
+	log := slog.New(slog.DiscardHandler)
+	db, settings, svc := testStack(t, log)
+	if err := settings.Set(ctx, settingPanelPath, "old"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bootstrap(ctx, settings, svc, log); err != nil {
+		t.Fatal(err)
+	}
+	if on, err := store.NewRouteRules(db).BlockPrivate(ctx); err != nil || on {
+		t.Errorf("block private after an upgrade = %v, %v; want off", on, err)
 	}
 }
 

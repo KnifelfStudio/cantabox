@@ -16,7 +16,7 @@ export function useRouteRules() {
   const rawCatalog = ref<api.RouteRuleCatalog>({ conditions: [], actions: [], builtin: [] })
   // 条件的文字由后端给出（中文），按当前语言换成译文，见 useOutbounds。
   const catalog = computed(() => ({ ...rawCatalog.value, conditions: localizeFields('condition', rawCatalog.value.conditions) }))
-  const settings = ref<api.RouteSettings>({ final: 'direct', outbounds: [] })
+  const settings = ref<api.RouteSettings>({ final: 'direct', block_private: false, outbounds: [] })
   const inbounds = ref<Inbound[]>([])
   const users = ref<User[]>([])
   const protocols = ref<ProtocolInfo[]>([])
@@ -62,11 +62,11 @@ export function useRouteRules() {
 
   const move = (from: number, to: number) => moveOrdered(rules, from, to, api.reorderRouteRules, load)
 
-  async function saveFinal(final: string) {
-    settings.value = await api.updateRouteSettings(final)
+  async function saveSettings(input: api.RouteSettingsInput) {
+    settings.value = await api.updateRouteSettings(input)
   }
 
-  return { rules, catalog, settings, inbounds, users, protocols, loaded, loadError, load, create, update, setEnabled, remove, move, saveFinal }
+  return { rules, catalog, settings, inbounds, users, protocols, loaded, loadError, load, create, update, setEnabled, remove, move, saveSettings }
 }
 
 /**

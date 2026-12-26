@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"github.com/KnifelfStudio/cantabox/internal/auth"
+	"github.com/KnifelfStudio/cantabox/internal/route"
 	"github.com/KnifelfStudio/cantabox/internal/settings"
 	"github.com/KnifelfStudio/cantabox/internal/store"
 )
@@ -20,13 +21,18 @@ const settingPanelPath = settings.KeyPanelPath
 // 已有数据库里存着的路径不变。
 const defaultPanelPath = "cantabox"
 
-// ensurePanelPath 返回面板路径段，首次调用时写入 defaultPanelPath。
+// ensurePanelPath 返回面板路径段。库里还没有它就是首次启动：写入 defaultPanelPath，以及只给新装的缺省值。
 func ensurePanelPath(ctx context.Context, settings *store.Settings) (string, error) {
 	path, err := settings.Get(ctx, settingPanelPath)
 	if err == nil {
 		return path, nil
 	}
 	if !errors.Is(err, store.ErrNotFound) {
+		return "", err
+	}
+	// 新装默认禁止代理用户访问服务器的内网与本机；升级上来的库不改行为，由路由页提示。
+	// 先于面板路径写：中途失败时下次启动仍算首次，防护不会漏掉。
+	if err := settings.Set(ctx, route.SettingBlockPrivate, "1"); err != nil {
 		return "", err
 	}
 	path = defaultPanelPath

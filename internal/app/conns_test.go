@@ -8,9 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -87,26 +84,8 @@ func TestConnectionsAgainstRealSingBox(t *testing.T) {
 	}
 	dialEventually(t, fmt.Sprintf("127.0.0.1:%d", in.Port))
 
-	// 每个用户一个客户端：本地 mixed 入站 → 面板的 VMess 入站。
-	client := func(uuid string) int {
-		t.Helper()
-		port := freeTCPPort(t)
-		cfg := fmt.Sprintf(`{"log":{"level":"warn"},
- "inbounds":[{"type":"mixed","listen":"127.0.0.1","listen_port":%d}],
- "outbounds":[{"type":"vmess","server":"127.0.0.1","server_port":%d,"uuid":%q,"security":"auto"}]}`, port, in.Port, uuid)
-		path := filepath.Join(t.TempDir(), "client.json")
-		if err := os.WriteFile(path, []byte(cfg), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		cmd := exec.Command(bin, "run", "-c", path)
-		if err := cmd.Start(); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
-		dialEventually(t, fmt.Sprintf("127.0.0.1:%d", port))
-		return port
-	}
-	alicePort, bobPort := client(uuidOf[alice.ID]), client(uuidOf[bob.ID])
+	// 每个用户一个客户端。
+	aliceProxy, bobProxy := vmessClient(t, bin, in.Port, uuidOf[alice.ID]), vmessClient(t, bin, in.Port, uuidOf[bob.ID])
 
 	// 源站先回一行，然后一直不结束响应：连接保持打开，直到被断开。
 	release := make(chan struct{})
@@ -122,9 +101,8 @@ func TestConnectionsAgainstRealSingBox(t *testing.T) {
 	defer close(release)
 
 	// open 经某个客户端打开一条长连接，读到第一行后把还没读完的响应体交回来。
-	open := func(port int) *bufio.Reader {
+	open := func(proxy *url.URL) *bufio.Reader {
 		t.Helper()
-		proxy, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", port))
 		hc := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxy), DisableKeepAlives: true}}
 		resp, err := hc.Get(origin.URL)
 		if err != nil {
@@ -137,7 +115,7 @@ func TestConnectionsAgainstRealSingBox(t *testing.T) {
 		}
 		return br
 	}
-	aliceBody, bobBody := open(alicePort), open(bobPort)
+	aliceBody, bobBody := open(aliceProxy), open(bobProxy)
 	// ended 报告长连接在客户端那一侧是否在 3 秒内结束。
 	ended := func(br *bufio.Reader) bool {
 		done := make(chan struct{})

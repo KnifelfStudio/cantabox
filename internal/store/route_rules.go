@@ -87,6 +87,23 @@ func (s *RouteRules) SetFinal(ctx context.Context, tag string) error {
 	return NewSettings(s.q).Set(ctx, route.SettingFinal, tag)
 }
 
+// BlockPrivate 读"禁止访问内网与本机"；没设置过是关。
+func (s *RouteRules) BlockPrivate(ctx context.Context) (bool, error) {
+	v, err := NewSettings(s.q).Get(ctx, route.SettingBlockPrivate)
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	return v == "1", err
+}
+
+func (s *RouteRules) SetBlockPrivate(ctx context.Context, on bool) error {
+	v := "0"
+	if on {
+		v = "1"
+	}
+	return NewSettings(s.q).Set(ctx, route.SettingBlockPrivate, v)
+}
+
 // InboundIDs 返回全部入站的 id（含停用的）。
 func (s *RouteRules) InboundIDs(ctx context.Context) ([]int64, error) {
 	all, err := NewInbounds(s.q).List(ctx)
