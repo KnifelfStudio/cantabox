@@ -16,7 +16,7 @@ CORE_BIN := .tools/sing-box/sing-box
 VERSION ?= $(or $(patsubst v%,%,$(shell git describe --tags --exact-match --match 'v*' 2>/dev/null)),dev)
 PANEL_LDFLAGS := -s -w -X main.version=$(VERSION)
 
-.PHONY: build frontend dev test core core-dist docker release
+.PHONY: build frontend dev test core core-dist mihomo docker release
 
 # 先构建前端（产物内嵌进二进制），再编译单个静态二进制。
 build: frontend
@@ -60,6 +60,17 @@ core:
 	mkdir -p $(dir $(CORE_BIN))
 	mv .tools/sing-box-build/sing-box $(CORE_BIN)
 	@rmdir .tools/sing-box-build
+
+# 真实的 mihomo（Clash Meta 的核心），只给测试用：Clash 订阅要能被它加载。它的 go.mod 带 replace，go install 包@版本 会拒绝，
+# 所以让 go 下载并校验这个版本的源码，再到源码目录里编译。最后跑一次用到 GEOIP、GEOSITE 的配置，让它把两份数据下载好，测试时就不联网。
+MIHOMO_VERSION ?= 1.19.36
+
+mihomo:
+	mkdir -p .tools/mihomo
+	go mod download github.com/metacubex/mihomo@v$(MIHOMO_VERSION)
+	CGO_ENABLED=0 go -C "$$(go env GOMODCACHE)/github.com/metacubex/mihomo@v$(MIHOMO_VERSION)" build -trimpath -tags with_gvisor -o "$(CURDIR)/.tools/mihomo/mihomo" .
+	printf 'rules: ["GEOIP,CN,DIRECT", "GEOSITE,cn,DIRECT", "MATCH,DIRECT"]\n' > .tools/mihomo/geodata.yaml
+	.tools/mihomo/mihomo -t -d .tools/mihomo -f .tools/mihomo/geodata.yaml
 
 # 单独发布的核心：dist/core/sing-box-<版本>-linux-<架构>.tar.gz。KnifelfStudio/cantabox-core 的工作流检出本仓库、用它编译每个新的
 # 稳定版并发布，面板「核心版本 → 从 GitHub 安装」缺省从那里取（资产名要与 core.DefaultReleaseSource 的模板一致）。

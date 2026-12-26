@@ -4,7 +4,11 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -496,5 +500,36 @@ func TestClashNoNodesRejectsEverything(t *testing.T) {
 	}
 	if g := groups(t, cfg); len(g) != 1 || !reflect.DeepEqual(g["PROXY"].Proxies, []string{"DIRECT"}) || cfg["rule-providers"] != nil {
 		t.Errorf("groups = %+v, providers = %v", g, cfg["rule-providers"])
+	}
+}
+
+// 验收：渲染出的完整订阅能被真实的 mihomo 加载（.tools/mihomo/mihomo 不存在时跳过，见 make mihomo），
+// 包括每种协议、整张分流表与每种自定义规则。mihomo 不报告不认识的字段，字段名对不对靠上面的 TestClashProxies。
+func TestClashPassesRealMihomo(t *testing.T) {
+	dir, err := filepath.Abs("../../.tools/mihomo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(dir, "mihomo")
+	if _, err := os.Stat(bin); err != nil {
+		t.Skipf("real mihomo not found at %s; skipping the test that runs it", bin)
+	}
+	nodes := slices.DeleteFunc(realNodes(t), func(n share.Node) bool { return clash{}.Unsupported(n) != "" })
+	withTable := tableProfile(rules.YAML)
+	withTable.Nodes = nodes
+	withTable.Custom = testCustomRules(t)
+	for name, p := range map[string]Profile{"every protocol": {Nodes: nodes}, "no nodes": {}, "the whole routing table with custom rules": withTable} {
+		body, err := clash{}.Render(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(t.TempDir(), "config.yaml")
+		if err := os.WriteFile(path, body, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		// -d 指向 make mihomo 预先下载好 GEOIP、GEOSITE 数据的目录，测试时不联网。
+		if out, err := exec.Command(bin, "-t", "-d", dir, "-f", path).CombinedOutput(); err != nil {
+			t.Errorf("%s: mihomo -t: %v\n%s", name, err, out)
+		}
 	}
 }

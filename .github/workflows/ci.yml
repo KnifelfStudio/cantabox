@@ -25,4 +25,14 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
+      # 没有这两个二进制时，用真实核心校验配置与订阅的测试会跳过而不是失败，所以先编译好。
+      # 版本与编译选项都写在 Makefile 里，它没变就用缓存，省下几分钟。
+      - id: tools
+        uses: actions/cache@v6
+        with:
+          path: .tools
+          key: tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Makefile') }}
+      - if: steps.tools.outputs.cache-hit != 'true'
+        run: make core mihomo
+
       - run: make test

@@ -155,7 +155,7 @@ cantabox/
 
 规则集由面板缓存、经 `/sub/<令牌>/rules/<文件>` 提供给客户端，而不是让客户端直连上游：上游（GitHub）在大陆常被墙，客户端却要在连上代理之前下载它。分流表引用的是 Loyalsoldier/clash-rules 的规则集（目录 `rules.Catalog` 共 13 个，上游只有 yaml 文本；默认表用其中 11 个，`gfw`、`tld-not-cn` 管理员可以自己加）：`rules.Updater` 只下载分流表里启用的规则集（`rules.Service.RuleSets`，改了表经 `Changed()` 立即检查一次，所以新加的马上下载、关掉的不再更新），每天本地 3 点（缓存缺失时立即）下载 yaml，原样给 Clash，转成 sing-box 的源格式 JSON 后交给核心 `sing-box rule-set compile`（`core.Manager.Compile`）编成 srs；服务端路由规则引用的 geosite（同一批域名集）与 geoip（Loyalsoldier/geoip 的 srs）一并保鲜。失败只记日志、保留旧文件；yaml 已更新而编译失败时，下一小时用缓存的 yaml 重试，不重复下载。渲染时只有文件已缓存才引用某个规则集，下载地址以面板对外地址（见上）为前缀，没设置时用客户端拉订阅所用的源（`scheme://Host`，协议按 `r.TLS`/`X-Forwarded-Proto` 判断）；没缓存的省略对应的规则（Clash 表末尾的 `GEOIP` 用 mihomo 内置数据，国内流量仍直连），所以规则集的任何故障都不会让订阅失败。
 
-未验证：Clash 订阅没有用 mihomo 实测过（`mihomo -t`）；sing-box 订阅已用 1.14.10 的 `sing-box check` 通过，规则集用 `rule-set decompile` 确认能还原。
+两种完整订阅都有测试交给真实的核心加载：sing-box 用 `sing-box check`（`make core`），Clash 用 `mihomo -t`（`make mihomo`；它不报告不认识的字段，字段名由 `TestClashProxies` 逐字段对照）。没有对应的二进制时跳过，CI 里两者都跑。规则集用 `rule-set decompile` 确认过能还原。
 
 ## 关键流程：服务器状态
 
