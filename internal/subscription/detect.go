@@ -8,6 +8,7 @@ var formatNames = map[string]format{
 	"singbox":  formatSingBox,
 	"clash":    formatClash,
 	"v2ray":    formatV2Ray,
+	"surge":    formatSurge,
 	"cantabox": formatCantaBox,
 }
 
@@ -18,12 +19,14 @@ var formatNames = map[string]format{
 //   - sing-box 内核与 SFA/SFI/SFM/SFT：`sing-box 1.x`、`SFA/1.x (…; sing-box 1.x…)`
 //   - v2rayN/v2rayNG：`v2rayN/7.x`、`v2rayNG/1.x`
 //   - CantaBox 桌面客户端：`cantabox-gui/0.1.x`（只有它的 CantaBox 订阅类型；另两种类型用内核的 UA，得到内核的格式）
+//   - Surge：`Surge/…`、`Surge Mac/…` 之类的 UA（官方没有公开文档，按名字里的 surge 识别）
 //   - Clash 系：`clash-verge/v…`、`mihomo/…`、`clash.meta`、`ClashMetaForAndroid/…`、`ClashforWindows/…`、`Stash/… Clash/…`、`FlClash/…`、`ClashX/…`
 var clientAgents = []struct {
 	contains string
 	format   format
 }{
 	{"cantabox", formatCantaBox},
+	{"surge", formatSurge},
 	{"hiddify", formatSingBox},
 	{"sing-box", formatSingBox},
 	{"sfa/", formatSingBox},

@@ -29,7 +29,7 @@
 
 - **协议**：VLESS（Reality）、VMess、Trojan、Hysteria2（端口跳跃）、TUIC、AnyTLS、Naive、Snell；支持 WebSocket、HTTPUpgrade、gRPC 传输与多路复用
 - **用户**：流量配额、到期时间、每月重置，用尽或到期自动暂停、恢复后自动启用
-- **订阅**：Clash Meta、sing-box、v2ray 与 [CantaBox 桌面客户端](https://github.com/KnifelfStudio/cantabox-gui)四种格式按客户端自动识别，带剩余流量与内置分流；分享链接、二维码，以及给用户看的订阅页
+- **订阅**：Clash Meta、sing-box、Surge、v2ray 与 [CantaBox 桌面客户端](https://github.com/KnifelfStudio/cantabox-gui)五种格式按客户端自动识别，带剩余流量与内置分流；分享链接、二维码，以及给用户看的订阅页
 - **监控**：按用户的流量趋势、在线连接（可断开）、服务器状态、入站端口健康检查
 - **证书**：自动申请与续签（HTTP-01 / Cloudflare DNS-01，支持泛域名），也可上传自有证书
 - **路由**：出站（SOCKS、HTTP、Shadowsocks、WireGuard、Tor、分组）、一键 Warp、路由规则与 DNS
@@ -41,9 +41,9 @@
 
 ## CantaBox 订阅与桌面客户端
 
-**要连 Naive 和 Snell 节点，用 [CantaBox 桌面客户端（cantabox-gui）](https://github.com/KnifelfStudio/cantabox-gui) 加 CantaBox 订阅。**
+**要连 Naive 节点，用 [CantaBox 桌面客户端（cantabox-gui）](https://github.com/KnifelfStudio/cantabox-gui) 加 CantaBox 订阅；多用户 Snell 用 sing-box 或 CantaBox 订阅，Surge/Clash Meta 用 Snell 入站的「Surge 定制」单用户模式。**
 
-CantaBox 订阅是 Clash 订阅的超集：分流规则、策略组、订阅模板照旧，另外带上 Clash Meta 订阅里没有的 **Naive** 与 **Snell（含 v6）** 节点。客户端内置 mihomo 与 sing-box 双内核，mihomo 连不了的节点自动交给 sing-box 中转，策略组和规则照常使用。支持 macOS、Windows、Linux。
+CantaBox 订阅是 Clash 订阅的超集（Surge 定制的单用户 Snell 除外，它只进 Surge 与 Clash Meta 订阅）：分流规则、策略组、订阅模板照旧，另外带上 Clash Meta 订阅里没有的 **Naive** 与多用户 **Snell（含 v6）** 节点。客户端内置 mihomo 与 sing-box 双内核，mihomo 连不了的节点自动交给 sing-box 中转，策略组和规则照常使用。支持 macOS、Windows、Linux。
 
 从 [Releases](https://github.com/KnifelfStudio/cantabox-gui/releases/latest) 下载安装，添加订阅时类型选 **CantaBox**，填面板里用户的订阅地址即可（和其他客户端用的是同一个地址）。
 

@@ -28,8 +28,15 @@ var cantaBoxProtocols = func() map[inbound.Protocol]func(share.Node, *clashProxy
 }()
 
 // Unsupported 只剩 mihomo 自己的限制（不带 TLS 的 Trojan）：新增的两种不经过 mihomo 的协议表。
+// Surge 定制的 Snell 只给 Surge/Clash 订阅，不放进超集。
 func (cantaBox) Unsupported(n share.Node) string {
-	if n.Inbound.Protocol == inbound.Naive || n.Inbound.Protocol == inbound.Snell {
+	if n.Inbound.Protocol == inbound.Naive {
+		return ""
+	}
+	if n.Inbound.Protocol == inbound.Snell {
+		if n.Inbound.Options.Surge {
+			return "snell in Surge mode is only for Surge and Clash subscriptions"
+		}
 		return ""
 	}
 	return clash{}.Unsupported(n)

@@ -129,7 +129,7 @@ type Result struct {
 // 被配额判定暂停（超额、到期）的用户照常拿到真实节点：暂停是暂时的，重置日到了或续期后自动恢复，
 // 客户端不用重新导入；节点此时连不上，剩余流量与到期由响应头告诉客户端（2.5）。
 //
-// 分流：sing-box、Clash 与 CantaBox 都照分流表（Config.Table）渲染；v2ray 只有节点链接，不带分流。
+// 分流：sing-box、Clash、CantaBox 与 Surge 都照分流表（Config.Table）渲染；v2ray 只有节点链接，不带分流。
 // 规则引用的规则集只有已缓存时才写进订阅，下载地址以面板对外地址为前缀，没设置时用客户端拉订阅的源；
 // 拿不到的记一次日志，由渲染器省略或改用客户端内置的规则，订阅本身照常给出：规则集更新失败不影响订阅可用。
 func (s *Service) Render(ctx context.Context, req Request) (Result, error) {
@@ -176,6 +176,19 @@ func (s *Service) Render(ctx context.Context, req Request) (Result, error) {
 	}
 	nodes = supported
 	p := Profile{Nodes: nodes}
+	if f == formatSurge {
+		// Surge 的托管配置头要写这份订阅的地址：优先设置里的面板对外地址，没设置时退回客户端拉订阅用的源。
+		base := req.Origin
+		if pub, err := s.cfg.Settings.PublicURL(ctx); err != nil {
+			return Result{}, err
+		} else if pub != "" {
+			base = pub
+		}
+		if base != "" {
+			// 保留显式格式：自动更新时即使客户端 UA 认不出 Surge，也仍拿到 Surge 配置。
+			p.URL = base + "/sub/" + url.PathEscape(req.Token) + "?format=surge"
+		}
+	}
 	if rf := r.RuleSetFormat(); len(nodes) > 0 && rf != "" { // 没有节点时一律拒绝，用不到分流
 		if p.Table, err = s.table(ctx); err != nil {
 			return Result{}, err
@@ -306,6 +319,8 @@ func (s *Service) RuleSet(ctx context.Context, token, file string) (RuleSetFile,
 	switch f {
 	case rules.YAML:
 		ct = "text/yaml; charset=utf-8"
+	case rules.List:
+		ct = "text/plain; charset=utf-8"
 	}
 	return RuleSetFile{File: fh, ContentType: ct}, nil
 }

@@ -103,7 +103,7 @@ cantabox/
 
 ## 关键流程：入站端口健康检查
 
-`health.Service`（`Run` 每 30 秒一轮，结果缓存，API 只读缓存）经三个小依赖工作，`app/health.go` 接上：要检查的入站（启用的，Naive 要有生效的用户）来自 store，核心状态来自 `core.Manager`，本机网络 `health.Net`（`HostNet`，gopsutil 只在 `host.go`）。核心没运行、没装或刚启动（宽限 15 秒）时不检查。判定是纯函数 `decide`：核心进程的 socket 表里有这个端口即 ok；没有时才探测（TCP 拨号、UDP 试绑）——没人占是 `not_listening`，被占且读得到核心的 socket 表是 `occupied_by_other`，读不出是 `unknown`（不算失败）。`tracker` 数连续失败，够 3 次发一次告警、好了发一次恢复，经 `OnChange` 交给 `app/notify.go` 的 `inboundAlert` 变成通知事件；health 不认识 notify。
+`health.Service`（`Run` 每 30 秒一轮，结果缓存，API 只读缓存）经三个小依赖工作，`app/health.go` 接上：要检查的入站（启用的，Naive 要有生效的用户，Surge 定制的 Snell 要恰好一个生效用户）来自 store，核心状态来自 `core.Manager`，本机网络 `health.Net`（`HostNet`，gopsutil 只在 `host.go`）。核心没运行、没装或刚启动（宽限 15 秒）时不检查。判定是纯函数 `decide`：核心进程的 socket 表里有这个端口即 ok；没有时才探测（TCP 拨号、UDP 试绑）——没人占是 `not_listening`，被占且读得到核心的 socket 表是 `occupied_by_other`，读不出是 `unknown`（不算失败）。`tracker` 数连续失败，够 3 次发一次告警、好了发一次恢复，经 `OnChange` 交给 `app/notify.go` 的 `inboundAlert` 变成通知事件；health 不认识 notify。
 
 ## 关键流程：体检
 
@@ -153,9 +153,9 @@ cantabox/
 
 浏览器打开订阅地址时给的是详情页（`httpapi.serveSubscriptionPage`）：没有 `?format=` 参数且 `Accept` 含 `text/html`（浏览器导航的固定行为，订阅客户端都不发）才给，响应带 `Vary: Accept`。页面是前端的第二个入口 `web/sub.html`（`web/src/sub/`，与面板共用组件、文案与 `assets/` 里的共享块），送出时在 `<head>` 后注入 `<base href="/sub/<令牌>/">` 与 `<script type="application/json" id="sub-data">`（`subscription.Service.Info`：用户名、状态、本周期用量，口径与 `Subscription-Userinfo` 共用 `subscription.info`；`encoding/json` 的转义让用户名跳不出脚本元素）。相对的资源路径因此落在 `/sub/<令牌>/assets/<文件>`（同样只凭令牌，`handleSubscriptionAsset`），不引用面板路径下的那份。没构建前端（没有 `sub.html`）时照旧给订阅。
 
-规则集由面板缓存、经 `/sub/<令牌>/rules/<文件>` 提供给客户端，而不是让客户端直连上游：上游（GitHub）在大陆常被墙，客户端却要在连上代理之前下载它。分流表引用的是 Loyalsoldier/clash-rules 的规则集（目录 `rules.Catalog` 共 13 个，上游只有 yaml 文本；默认表用其中 11 个，`gfw`、`tld-not-cn` 管理员可以自己加）：`rules.Updater` 只下载分流表里启用的规则集（`rules.Service.RuleSets`，改了表经 `Changed()` 立即检查一次，所以新加的马上下载、关掉的不再更新），每天本地 3 点（缓存缺失时立即）下载 yaml，原样给 Clash，转成 sing-box 的源格式 JSON 后交给核心 `sing-box rule-set compile`（`core.Manager.Compile`）编成 srs；服务端路由规则引用的 geosite（同一批域名集）与 geoip（Loyalsoldier/geoip 的 srs）一并保鲜。失败只记日志、保留旧文件；yaml 已更新而编译失败时，下一小时用缓存的 yaml 重试，不重复下载。渲染时只有文件已缓存才引用某个规则集，下载地址以面板对外地址（见上）为前缀，没设置时用客户端拉订阅所用的源（`scheme://Host`，协议按 `r.TLS`/`X-Forwarded-Proto` 判断）；没缓存的省略对应的规则（Clash 表末尾的 `GEOIP` 用 mihomo 内置数据，国内流量仍直连），所以规则集的任何故障都不会让订阅失败。
+规则集由面板缓存、经 `/sub/<令牌>/rules/<文件>` 提供给客户端，而不是让客户端直连上游：上游（GitHub）在大陆常被墙，客户端却要在连上代理之前下载它。分流表引用的是 Loyalsoldier/clash-rules 的规则集（目录 `rules.Catalog` 共 13 个，上游只有 yaml 文本；默认表用其中 11 个，`gfw`、`tld-not-cn` 管理员可以自己加）：`rules.Updater` 只下载分流表里启用的规则集（`rules.Service.RuleSets`，改了表经 `Changed()` 立即检查一次，所以新加的马上下载、关掉的不再更新），每天本地 3 点（缓存缺失时立即）下载 yaml，原样给 Clash，转成 sing-box 的源格式 JSON 后交给核心 `sing-box rule-set compile`（`core.Manager.Compile`）编成 srs，另派生 Surge 的 `.list` 规则集文本；服务端路由规则引用的 geosite（同一批域名集）与 geoip（Loyalsoldier/geoip 的 srs）一并保鲜。失败只记日志、保留旧文件；yaml 已更新而编译失败时，下一小时用缓存的 yaml 重试，不重复下载。渲染时只有文件已缓存才引用某个规则集，下载地址以面板对外地址（见上）为前缀，没设置时用客户端拉订阅所用的源（`scheme://Host`，协议按 `r.TLS`/`X-Forwarded-Proto` 判断）；没缓存的省略对应的规则（Clash 表末尾的 `GEOIP` 用 mihomo 内置数据，国内流量仍直连），所以规则集的任何故障都不会让订阅失败。
 
-两种完整订阅都有测试交给真实的核心加载：sing-box 用 `sing-box check`（`make core`），Clash 用 `mihomo -t`（`make mihomo`；它不报告不认识的字段，字段名由 `TestClashProxies` 逐字段对照）。没有对应的二进制时跳过，CI 里两者都跑。规则集用 `rule-set decompile` 确认过能还原。
+完整订阅里 sing-box 与 Clash 有测试交给真实的核心加载：sing-box 用 `sing-box check`（`make core`），Clash 用 `mihomo -t`（`make mihomo`；它不报告不认识的字段，字段名由 `TestClashProxies` 逐字段对照）。没有对应的二进制时跳过，CI 里两者都跑。规则集用 `rule-set decompile` 确认过能还原。Surge 订阅按 Surge 官方手册的语法写（字段由 `TestSurgeProxies` 逐项对照），没有本地校验器。
 
 ## 关键流程：服务器状态
 

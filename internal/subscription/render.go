@@ -31,6 +31,8 @@ type Profile struct {
 	Custom []rules.Entry
 	// Table 是管理员管理的分流表（启用的行，最后一条是兜底 MATCH），自上而下第一条命中的生效；Service 总会填好。没有节点时渲染器不用它。
 	Table []rules.Entry
+	// URL 是这份订阅的地址，Surge 的 #!MANAGED-CONFIG 需要它；只在 Surge 格式且取得到面板对外地址或请求源时填好。
+	URL string
 }
 
 // format 是订阅的输出格式。
@@ -40,15 +42,17 @@ const (
 	formatSingBox format = "sing-box"
 	formatClash   format = "clash"
 	formatV2Ray   format = "v2ray"
+	formatSurge   format = "surge"
 	// formatCantaBox 是 CantaBox 桌面客户端的超集格式。
 	formatCantaBox format = "cantabox"
 )
 
-// renderers 一种格式一条。只做 sing-box（2.2）、Clash Meta（2.3）、只有节点链接的 v2ray 与自家桌面客户端的 CantaBox 四种；选哪种见 pickFormat（detect.go）。
+// renderers 一种格式一条。做 sing-box（2.2）、Clash Meta（2.3）、只有节点链接的 v2ray、Surge 与自家桌面客户端的 CantaBox 五种；选哪种见 pickFormat（detect.go）。
 var renderers = map[format]Renderer{
 	formatSingBox:  singBox{},
 	formatClash:    clash{},
 	formatV2Ray:    v2ray{},
+	formatSurge:    surge{},
 	formatCantaBox: cantaBox{},
 }
 

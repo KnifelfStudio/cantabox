@@ -161,16 +161,23 @@ func renderInbound(in inbound.Inbound, bindings []user.Binding) (obj map[string]
 	if !known {
 		return nil, false
 	}
-	users := make([]any, 0, len(bindings)) // 没有用户时要序列化成 []，不是 null
-	for _, b := range bindings {
-		users = append(users, kind.user(in, b.UserName, b.Credential))
-	}
 	obj = map[string]any{
 		"type":        string(in.Protocol),
 		"tag":         inboundTag(in.ID),
 		"listen":      listenAddr,
 		"listen_port": in.Port,
-		"users":       users,
+	}
+	if in.SurgeSnell() {
+		// 单用户模式不写 users：sing-box 的 Snell 入站因此只用 psk 认证，流量也不归到任何用户名下。
+		if len(bindings) != 1 {
+			return nil, false
+		}
+	} else {
+		users := make([]any, 0, len(bindings)) // 没有用户时要序列化成 []，不是 null
+		for _, b := range bindings {
+			users = append(users, kind.user(in, b.UserName, b.Credential))
+		}
+		obj["users"] = users
 	}
 	if a := in.Listener.Address; a != "" {
 		obj["listen"] = a
@@ -198,7 +205,11 @@ func renderInbound(in inbound.Inbound, bindings []user.Binding) (obj map[string]
 		obj["multiplex"] = mux
 	}
 	if kind.extras != nil {
-		for k, v := range kind.extras(in.Options) {
+		extras := kind.extras(in.Options)
+		if in.SurgeSnell() {
+			extras["psk"] = bindings[0].Credential.Password // 固定用户的密码就是客户端填的 psk
+		}
+		for k, v := range extras {
 			obj[k] = v
 		}
 	}

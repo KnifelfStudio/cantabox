@@ -155,7 +155,7 @@ func TestFormatsFor(t *testing.T) {
 		s    Set
 		want []Format
 	}{
-		{Set{Loyalsoldier, "reject"}, []Format{YAML, SRS}},
+		{Set{Loyalsoldier, "reject"}, []Format{YAML, SRS, List}},
 		{Set{GeoIP, "cn"}, []Format{SRS}},
 		{Set{Match("geosite"), "cn"}, nil}, // 旧的种类没有格式
 	}
@@ -182,6 +182,7 @@ func TestUpdaterFirstRun(t *testing.T) {
 	for f, want := range map[Format]string{
 		YAML: "payload:\n  - '+.google.example'\n",
 		SRS:  `SRS{"version":1,"rules":[{"domain_suffix":["google.example"]}]}`,
+		List: "DOMAIN-SUFFIX,google.example\n",
 	} {
 		got, err := os.ReadFile(cache.Path(google, f))
 		if err != nil || string(got) != want {
@@ -198,8 +199,8 @@ func TestUpdaterFirstRun(t *testing.T) {
 	if fi, _ := os.Stat(cache.Dir); fi.Mode().Perm() != 0o700 {
 		t.Errorf("cache dir mode = %v", fi.Mode())
 	}
-	if entries, _ := os.ReadDir(cache.Dir); len(entries) != 11*2 {
-		t.Errorf("cache dir has %d entries, want %d and no leftover temp files", len(entries), 11*2)
+	if entries, _ := os.ReadDir(cache.Dir); len(entries) != 11*3 {
+		t.Errorf("cache dir has %d entries, want %d and no leftover temp files", len(entries), 11*3)
 	}
 }
 

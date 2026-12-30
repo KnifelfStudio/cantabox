@@ -161,6 +161,88 @@ func TestRenderPropagatesNodeHostError(t *testing.T) {
 	}
 }
 
+// Surge 格式：托管配置头带订阅地址，节点用 Surge 的语法；Surge 定制的 Snell 只进 Surge 与 Clash 订阅。
+func TestRenderSurgeAndSurgeModeSnell(t *testing.T) {
+	ctx := context.Background()
+	st := newStore()
+	st.inbounds = append(st.inbounds,
+		inbound.Inbound{ID: 20, Name: "snell-multi", Protocol: inbound.Snell, Port: 24010, Enabled: true, Options: inbound.Options{SnellVersion: 5, PSK: "shared-psk-123", ObfsMode: "none"}},
+		inbound.Inbound{ID: 21, Name: "snell-surge", Protocol: inbound.Snell, Port: 24011, Enabled: true, Options: inbound.Options{SnellVersion: 5, ObfsMode: "none", Surge: true}},
+	)
+	st.bindings = append(st.bindings,
+		user.Binding{UserID: 1, UserName: "alice", InboundID: 20, Credential: user.Credential{Password: "alice-multi"}},
+		user.Binding{UserID: 1, UserName: "alice", InboundID: 21, Credential: user.Credential{Password: "alice-surge"}},
+	)
+	svc := newService(t, st, fakeSettings{host: "node.example.com", publicURL: "https://p.example.com"})
+
+	got, err := svc.Render(ctx, Request{Token: "tok-alice", Format: "surge", Origin: "http://sub.example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ContentType != "text/plain; charset=utf-8" {
+		t.Errorf("content type = %q", got.ContentType)
+	}
+	text := string(got.Body)
+	if !strings.HasPrefix(text, "#!MANAGED-CONFIG https://p.example.com/sub/tok-alice?format=surge interval=86400\n") {
+		t.Errorf("managed config header missing:\n%s", text)
+	}
+	if !strings.Contains(text, "snell-surge = snell, node.example.com, 24011, psk=alice-surge, version=5\n") {
+		t.Errorf("surge-mode snell node missing:\n%s", text)
+	}
+	if strings.Contains(text, "snell-multi") {
+		t.Errorf("multi-user snell should be skipped in Surge:\n%s", text)
+	}
+
+	// 没设面板对外地址时托管配置头用请求的源。
+	svc2 := newService(t, st, fakeSettings{host: "node.example.com"})
+	got, err = svc2.Render(ctx, Request{Token: "tok-alice", Format: "surge", Origin: "http://sub.example.com:9527"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(got.Body), "#!MANAGED-CONFIG http://sub.example.com:9527/sub/tok-alice?format=surge interval=86400\n") {
+		t.Errorf("header does not use the request origin:\n%s", got.Body)
+	}
+
+	// Clash 订阅同样带 Surge 定制的 Snell（没有 userkey），不带多用户的。
+	got, err = svc.Render(ctx, Request{Token: "tok-alice", Format: "clash"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snell map[string]any
+	for _, p := range parseClash(t, got.Body)["proxies"].([]any) {
+		m := p.(map[string]any)
+		if m["name"] == "snell-surge" {
+			snell = m
+		}
+		if m["name"] == "snell-multi" {
+			t.Error("multi-user snell appeared in the Clash subscription")
+		}
+	}
+	if snell == nil || snell["type"] != "snell" || snell["psk"] != "alice-surge" || snell["userkey"] != nil || snell["version"] != 5 {
+		t.Errorf("clash snell-surge = %v", snell)
+	}
+
+	// sing-box 与 CantaBox 反过来：带多用户的，不带 Surge 定制的。
+	got, err = svc.Render(ctx, Request{Token: "tok-alice", Format: "sing-box"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, o := range nodeOutbounds(t, got.Body) {
+		names = append(names, o["tag"].(string))
+	}
+	if strings.Contains(strings.Join(names, ","), "snell-surge") || !strings.Contains(strings.Join(names, ","), "snell-multi") {
+		t.Errorf("sing-box nodes = %v, want snell-multi but not snell-surge", names)
+	}
+	got, err = svc.Render(ctx, Request{Token: "tok-alice", Format: "cantabox"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(got.Body), "snell-surge") || !strings.Contains(string(got.Body), "snell-multi") {
+		t.Errorf("CantaBox should carry snell-multi only:\n%s", got.Body)
+	}
+}
+
 // 入站自己的节点地址优先，没填的用全局地址。
 func TestRenderUsesInboundAddress(t *testing.T) {
 	st := newStore()

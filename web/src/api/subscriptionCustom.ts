@@ -1,6 +1,6 @@
 import { request } from './client'
 
-/** 订阅的自定义规则：Clash 语法的文本，一行一条，写进 Clash 与 sing-box 订阅、排在分流表之前；空串表示没有。 */
+/** 订阅的自定义规则：Clash 语法的文本，一行一条，写进 Clash、sing-box、CantaBox 与 Surge 订阅、排在分流表之前；空串表示没有。 */
 export interface CustomRules {
   rules: string
 }

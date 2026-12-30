@@ -81,6 +81,52 @@ func (f *fixture) ids(ps ...inbound.Protocol) []int64 {
 	return out
 }
 
+// Surge 定制的 Snell 入站是单用户模式：第一个用户能绑，第二个用户绑定时报 409。
+func TestSurgeSnellBindsOneUser(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	ins := store.NewInbounds(f.db)
+	in, err := ins.Get(ctx, f.inbounds[inbound.Snell])
+	if err != nil {
+		t.Fatal(err)
+	}
+	in.Options.Surge = true
+	if err := ins.Update(ctx, in); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Create(ctx, user.Input{Name: "alice", InboundIDs: f.ids(inbound.Snell)}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.svc.Create(ctx, user.Input{Name: "bob", InboundIDs: f.ids(inbound.Snell)})
+	var ce *user.ConflictError
+	if !errors.As(err, &ce) || !strings.Contains(err.Error(), "Surge mode") {
+		t.Fatalf("err = %v, want a ConflictError about Surge mode", err)
+	}
+}
+
+// Snell v6 的 psk 至少 12 字节：Surge 定制用用户密码作 psk，手填的 8-11 位密码要拒绝。
+func TestSurgeSnellV6RejectsShortPassword(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	ins := store.NewInbounds(f.db)
+	in, err := ins.Get(ctx, f.inbounds[inbound.Snell])
+	if err != nil {
+		t.Fatal(err)
+	}
+	in.Options.Surge, in.Options.SnellVersion = true, 6
+	if err := ins.Update(ctx, in); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.svc.Create(ctx, user.Input{Name: "alice", InboundIDs: f.ids(inbound.Snell), DefaultPassword: "short-pw"})
+	var ie *user.InputError
+	if !errors.As(err, &ie) || !strings.Contains(err.Error(), "12 characters") {
+		t.Fatalf("err = %v, want an InputError about the password length", err)
+	}
+	if _, err := f.svc.Create(ctx, user.Input{Name: "alice", InboundIDs: f.ids(inbound.Snell), DefaultPassword: "long-enough-pw"}); err != nil {
+		t.Fatalf("a 14-character password was rejected: %v", err)
+	}
+}
+
 func TestNewServiceValidatesConfig(t *testing.T) {
 	if _, err := user.NewService(user.Config{}); err == nil {
 		t.Error("NewService accepted an empty Config")

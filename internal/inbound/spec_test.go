@@ -317,6 +317,25 @@ func TestNormalize(t *testing.T) {
 				}
 			},
 		},
+		{
+			name: "snell surge mode clears the inbound psk and keeps the version options",
+			in:   Inbound{Name: "s", Protocol: Snell, Port: 1234, Options: Options{SnellVersion: 5, ObfsMode: "http", PSK: "a-long-enough-psk", Surge: true}},
+			check: func(t *testing.T, got Inbound) {
+				o := got.Options
+				if !o.Surge || o.PSK != "" || o.SnellVersion != 5 || o.ObfsMode != "http" {
+					t.Errorf("options = %+v, want surge with no psk", o)
+				}
+			},
+		},
+		{
+			name: "surge is cleared for protocols other than snell",
+			in:   Inbound{Name: "v", Protocol: VLESS, Port: 1234, Options: Options{Surge: true}},
+			check: func(t *testing.T, got Inbound) {
+				if got.Options.Surge {
+					t.Errorf("options = %+v, want surge cleared", got.Options)
+				}
+			},
+		},
 		{name: "snell rejects an unknown version", in: Inbound{Name: "s", Protocol: Snell, Port: 1234, Options: Options{SnellVersion: 4}}, wantErr: "version"},
 		{name: "snell rejects tls obfs", in: Inbound{Name: "s", Protocol: Snell, Port: 1234, Options: Options{ObfsMode: "tls"}}, wantErr: "obfs"},
 		{name: "snell rejects an unknown shaping", in: Inbound{Name: "s", Protocol: Snell, Port: 1234, Options: Options{SnellVersion: 6, Shaping: "fast"}}, wantErr: "shaping"},

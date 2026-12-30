@@ -1,6 +1,6 @@
 // Package rules 是订阅里的分流：写死的分流表（Table，取自 Loyalsoldier/clash-rules）与它引用的规则集的本地缓存和每日更新。
 // 这是写进订阅、由客户端执行的分流，与 sing-box 服务端的路由无关（服务端的路由规则也用这里缓存的规则集）。
-// 分流表只用与客户端格式无关的表示，怎样写成 sing-box、Clash 的配置由 subscription 的各渲染器决定。
+// 分流表只用与客户端格式无关的表示，怎样写成 sing-box、Clash、Surge 的配置由 subscription 的各渲染器决定。
 package rules
 
 import (
@@ -94,16 +94,17 @@ func (s Set) Tag() string { return string(s.Kind) + "-" + s.Name }
 // File 是规则集在格式 f 下的文件名，缓存与订阅里的下载地址都用它。
 func (s Set) File(f Format) string { return s.Tag() + "." + string(f) }
 
-// Format 是规则集文件的格式，也是它的扩展名。带分流的两种客户端各用一种。
+// Format 是规则集文件的格式，也是它的扩展名。带分流的客户端各用一种（或由 yaml 派生）。
 type Format string
 
 const (
 	SRS  Format = "srs"  // sing-box 的二进制规则集
 	YAML Format = "yaml" // Loyalsoldier 规则集的 yaml 文本（payload 列表），原样给 Clash，只有 Loyalsoldier 种类用
+	List Format = "list" // Surge 规则集文本（一行一条规则，不带策略），由 Loyalsoldier 的 yaml 派生
 )
 
 // ParseFile 是 Set.File 的反向：从文件名（订阅里下载地址的最后一段）认出规则集与格式。认不出时 ok 为 false。
-// 只认 Loyalsoldier 的已知名字与它的两种文件（yaml、srs）：不在表里的（包括任何带路径的）都当作不存在，
+// 只认 Loyalsoldier 的已知名字与它的三种文件（yaml、srs、Surge 的 list）：不在表里的（包括任何带路径的）都当作不存在，
 // geoip 的 srs 只给服务端用，不提供给客户端。认得出的名字只含 setNameRe 的字符，拼进缓存目录不会越界。
 func ParseFile(name string) (s Set, f Format, ok bool) {
 	stem, ext, found := strings.Cut(name, ".")

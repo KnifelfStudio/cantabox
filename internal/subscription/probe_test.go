@@ -32,6 +32,41 @@ func TestProbeConfig(t *testing.T) {
 	}
 }
 
+// Surge 定制的 Snell 只发给 Surge/Clash；体检仍要能测这个单用户服务端：psk 用绑定用户的密码，不带 userkey。
+func TestProbeConfigSurgeSnell(t *testing.T) {
+	tests := []struct {
+		name string
+		o    inbound.Options
+	}{
+		{"v5 with http obfs", inbound.Options{SnellVersion: 5, ObfsMode: "http", Surge: true}},
+		{"v6 with unshaped mode", inbound.Options{SnellVersion: 6, Shaping: "unshaped", Surge: true}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			n := testNode(inbound.Inbound{Name: "s", Protocol: inbound.Snell, Options: tt.o}, "node.example.com")
+			n.Account.Password = "alice-surge-pw-123"
+			body, err := ProbeConfig(n)
+			if err != nil {
+				t.Fatal(err)
+			}
+			o := parseConfig(t, body)["outbounds"].([]any)[0].(map[string]any)
+			if o["userkey"] != nil {
+				t.Errorf("probe wrote userkey: %v", o)
+			}
+			if o["psk"] != "alice-surge-pw-123" {
+				t.Errorf("psk = %v, want the bound user's password", o["psk"])
+			}
+			if tt.o.SnellVersion == 5 {
+				if o["version"] != float64(4) || o["obfs_mode"] != "http" {
+					t.Errorf("v5 outbound = %v", o)
+				}
+			} else if o["version"] != float64(6) || o["mode"] != "unshaped" {
+				t.Errorf("v6 outbound = %v", o)
+			}
+		})
+	}
+}
+
 func TestProbeConfigPassesRealSingBoxCheck(t *testing.T) {
 	bin, err := filepath.Abs("../../.tools/sing-box/sing-box")
 	if err != nil {
@@ -40,7 +75,10 @@ func TestProbeConfigPassesRealSingBoxCheck(t *testing.T) {
 	if _, err := os.Stat(bin); err != nil {
 		t.Skipf("real sing-box not found at %s; skipping the test that runs it", bin)
 	}
-	for _, n := range realNodes(t) {
+	surge := testNode(inbound.Inbound{Name: "surge-snell", Protocol: inbound.Snell, Options: inbound.Options{SnellVersion: 6, Shaping: "unshaped", Surge: true}}, "node.example.com")
+	surge.Account.Password = "alice-surge-pw-123"
+	nodes := append(realNodes(t), surge)
+	for _, n := range nodes {
 		if n.Inbound.Protocol == inbound.Naive { // 面板的核心不带 Naive 出站
 			continue
 		}

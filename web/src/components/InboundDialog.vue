@@ -223,7 +223,7 @@ async function save() {
 }
 
 const regenerating = computed(() => editing.value && draft.value.tlsMode === 'reality' && draft.value.privateKey === '')
-const regeneratingPsk = computed(() => editing.value && draft.value.protocol === 'snell' && draft.value.psk === '')
+const regeneratingPsk = computed(() => editing.value && draft.value.protocol === 'snell' && !draft.value.snellSurge && draft.value.psk === '')
 </script>
 
 <template>
@@ -328,7 +328,9 @@ const regeneratingPsk = computed(() => editing.value && draft.value.protocol ===
                   </SelectContent>
                 </Select>
               </FormField>
-              <FormField v-slot="{ id, describedby }" :label="t('inbounds.psk')" :description="t('inbounds.pskHint')">
+              <SwitchField v-model="draft.snellSurge" :label="t('inbounds.snellSurge')" :description="t('inbounds.snellSurgeHint')" :disabled="busy" />
+              <Notice v-if="draft.snellSurge" tone="warning">{{ t('inbounds.snellSurgeNote') }}</Notice>
+              <FormField v-if="!draft.snellSurge" v-slot="{ id, describedby }" :label="t('inbounds.psk')" :description="t('inbounds.pskHint')">
                 <div class="flex items-center gap-2">
                   <PasswordInput
                     :id="id"

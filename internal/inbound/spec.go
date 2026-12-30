@@ -531,7 +531,7 @@ func tuicOptions(o *Options) error {
 var snellPSKRe = regexp.MustCompile(`^[A-Za-z0-9._~-]{12,255}$`)
 
 func snellOptions(o *Options) error {
-	*o = Options{SnellVersion: o.SnellVersion, PSK: o.PSK, ObfsMode: o.ObfsMode, Shaping: o.Shaping}
+	*o = Options{SnellVersion: o.SnellVersion, PSK: o.PSK, ObfsMode: o.ObfsMode, Shaping: o.Shaping, Surge: o.Surge}
 	if o.SnellVersion == 0 {
 		o.SnellVersion = 5 // 现行稳定版；版本 6 是 Surge 的测试版
 	}
@@ -554,6 +554,11 @@ func snellOptions(o *Options) error {
 		}
 	default:
 		return invalid("snell version must be 5 or 6")
+	}
+	if o.Surge {
+		// Surge 定制单用户模式不用入站自己的 PSK：服务端写的是唯一绑定用户的密码（见 core.Builder）。
+		o.PSK = ""
+		return nil
 	}
 	if o.PSK == "" {
 		k, err := randomHex(16)

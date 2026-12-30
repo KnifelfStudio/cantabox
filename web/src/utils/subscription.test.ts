@@ -21,6 +21,7 @@ describe('importUrl', () => {
     ['clash', `clash://install-config?url=${u}&name=a%20%23b`],
     ['cantabox', `cantabox://install-config?url=${u}&name=a%20%23b`],
     ['sing-box', `sing-box://import-remote-profile?url=${u}#a%20%23b`],
+    ['surge', `surge:///install-config?url=${u}`], // 三斜杠、不带 name
     ['v2ray', ''], // 没有各客户端通用的导入协议
   ])('%s', (format, want) => {
     expect(importUrl(format, url, 'a #b')).toBe(want)

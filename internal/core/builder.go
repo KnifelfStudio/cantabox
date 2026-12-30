@@ -193,8 +193,13 @@ func buildInbounds(all []inbound.Inbound, active []user.Binding) ([]any, error) 
 			continue
 		}
 		bindings := byInbound[in.ID]
-		// sing-box 在没有任何用户时拒绝初始化这种入站（Naive），所以没有用户时整个入站不输出。
-		if inboundKinds[in.Protocol].needsUsers && len(bindings) == 0 {
+		// Surge 定制是单用户模式：固定用户就是唯一生效的绑定用户，没有（或旧数据里不止一个）时不输出。
+		if in.SurgeSnell() {
+			if len(bindings) != 1 {
+				continue
+			}
+		} else if inboundKinds[in.Protocol].needsUsers && len(bindings) == 0 {
+			// sing-box 在没有任何用户时拒绝初始化这种入站（Naive），所以没有用户时整个入站不输出。
 			continue
 		}
 		obj, ok := renderInbound(in, bindings)

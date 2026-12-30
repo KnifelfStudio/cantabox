@@ -183,7 +183,7 @@ func TestClashProxies(t *testing.T) {
 	}
 }
 
-// 加协议时：要么在 clashProtocols 加一条，要么确认 mihomo 不支持（Naive；Snell 有但没有 userkey），后者要在这里写明。
+// 加协议时：要么在 clashProtocols 加一条，要么确认 mihomo 不支持（Naive）；Snell 只有 Surge 定制单用户模式能连。
 func TestClashUnsupported(t *testing.T) {
 	var unsupported []inbound.Protocol
 	for _, p := range inbound.Protocols() {
@@ -191,8 +191,8 @@ func TestClashUnsupported(t *testing.T) {
 			unsupported = append(unsupported, p)
 		}
 	}
-	if !reflect.DeepEqual(unsupported, []inbound.Protocol{inbound.Naive, inbound.Snell}) {
-		t.Errorf("protocols without a mihomo proxy type = %v, want naive and snell (no userkey)", unsupported)
+	if !reflect.DeepEqual(unsupported, []inbound.Protocol{inbound.Naive}) {
+		t.Errorf("protocols without a mihomo proxy type = %v, want naive", unsupported)
 	}
 
 	tests := []struct {
@@ -201,7 +201,8 @@ func TestClashUnsupported(t *testing.T) {
 		skip bool
 	}{
 		{"naive", testNode(inbound.Inbound{Name: "n", Protocol: inbound.Naive, TLS: testCert}, "h.example.com"), true},
-		{"snell", testNode(inbound.Inbound{Name: "n", Protocol: inbound.Snell}, "h.example.com"), true},
+		{"multi-user snell has no userkey", testNode(inbound.Inbound{Name: "n", Protocol: inbound.Snell}, "h.example.com"), true},
+		{"surge-mode snell", testNode(inbound.Inbound{Name: "n", Protocol: inbound.Snell, Options: inbound.Options{Surge: true}}, "h.example.com"), false},
 		{"trojan without tls: mihomo forces tls", testNode(inbound.Inbound{Name: "t", Protocol: inbound.Trojan, TLS: inbound.TLS{Mode: inbound.TLSNone}}, "h.example.com"), true},
 		{"trojan with tls", testNode(inbound.Inbound{Name: "t", Protocol: inbound.Trojan, TLS: testCert}, "h.example.com"), false},
 		{"vless", testNode(inbound.Inbound{Name: "v", Protocol: inbound.VLESS, TLS: testReality}, "h.example.com"), false},
@@ -500,6 +501,40 @@ func TestClashNoNodesRejectsEverything(t *testing.T) {
 	}
 	if g := groups(t, cfg); len(g) != 1 || !reflect.DeepEqual(g["PROXY"].Proxies, []string{"DIRECT"}) || cfg["rule-providers"] != nil {
 		t.Errorf("groups = %+v, providers = %v", g, cfg["rule-providers"])
+	}
+}
+
+// Surge 定制单用户模式的 Snell 节点（只有 psk，没有 userkey）也要能被真实的 mihomo 加载。
+func TestClashSurgeSnellPassesRealMihomo(t *testing.T) {
+	dir, err := filepath.Abs("../../.tools/mihomo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(dir, "mihomo")
+	if _, err := os.Stat(bin); err != nil {
+		t.Skipf("real mihomo not found at %s; skipping the test that runs it", bin)
+	}
+	for name, o := range map[string]inbound.Options{
+		"v5":                 {SnellVersion: 5, ObfsMode: "none", Surge: true},
+		"v5 http obfs":       {SnellVersion: 5, ObfsMode: "http", Surge: true},
+		"v6 unshaped":        {SnellVersion: 6, Shaping: "unshaped", Surge: true},
+		"v6 default shaping": {SnellVersion: 6, Shaping: "default", Surge: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			n := testNode(inbound.Inbound{Name: "s", Protocol: inbound.Snell, Options: o}, "node.example.com")
+			n.Account.Password = "long-enough-pw-7"
+			body, err := clash{}.Render(Profile{Nodes: []share.Node{n}, Table: rules.Table()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(t.TempDir(), "config.yaml")
+			if err := os.WriteFile(path, body, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if out, err := exec.Command(bin, "-t", "-d", dir, "-f", path).CombinedOutput(); err != nil {
+				t.Errorf("mihomo -t: %v\n%s\n%s", err, out, body)
+			}
+		})
 	}
 }
 

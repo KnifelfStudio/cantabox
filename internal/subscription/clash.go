@@ -45,10 +45,14 @@ var clashProtocols = map[inbound.Protocol]func(share.Node, *clashProxy){
 	inbound.Hysteria2: clashHysteria2,
 	inbound.TUIC:      clashTUIC,
 	inbound.AnyTLS:    clashPassword,
+	inbound.Snell:     clashSnell,
 }
 
 func (clash) Unsupported(n share.Node) string {
 	if n.Inbound.Protocol == inbound.Snell {
+		if n.Inbound.Options.Surge {
+			return "" // 单用户模式：psk 就是固定用户的密码，没有 userkey，mihomo 能连
+		}
 		return "mihomo " + snellNoUserkey
 	}
 	if _, ok := clashProtocols[n.Inbound.Protocol]; !ok {
@@ -354,6 +358,18 @@ func clashHysteria2(n share.Node, px *clashProxy) {
 		px.Obfs, px.ObfsPassword = "salamander", p
 	}
 	clashTLS(n, px)
+}
+
+// Snell 只在 Surge 定制单用户模式下出现：客户端没有 userkey 字段，psk 就是固定用户的密码。
+func clashSnell(n share.Node, px *clashProxy) {
+	o := n.Inbound.Options
+	px.PSK, px.Version = n.Account.Password, o.SnellVersion
+	if o.ObfsMode == "http" {
+		px.ObfsOpts = &clashObfs{Mode: "http"}
+	}
+	if o.Shaping != "" && o.Shaping != "default" {
+		px.Mode = o.Shaping
+	}
 }
 
 // TUIC v5（uuid + password，没有 v4 的 token）。udp-relay-mode 缺省就是 native，不写。

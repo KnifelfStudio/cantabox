@@ -173,6 +173,8 @@ export interface Draft {
   psk: string
   snellObfs: SnellObfs
   snellShaping: SnellShaping
+  /** Snell 的 Surge 定制单用户模式：psk 用唯一绑定用户的密码，入站自己的 PSK 不用。 */
+  snellSurge: boolean
 }
 
 /** 新建入站的初始表单：协议的默认 TLS 与传输，其余留空由服务端补默认值。 */
@@ -228,6 +230,7 @@ export function emptyDraft(info: ProtocolInfo): Draft {
     psk: '',
     snellObfs: 'none',
     snellShaping: 'default',
+    snellSurge: false,
   }
 }
 
@@ -286,6 +289,7 @@ export function fromInbound(inb: Inbound): Draft {
     psk: inb.options.psk ?? '',
     snellObfs: inb.options.obfs_mode === 'http' ? 'http' : 'none',
     snellShaping: SNELL_SHAPINGS.find((s) => s === inb.options.shaping) ?? 'default',
+    snellSurge: inb.options.surge ?? false,
   }
 }
 
@@ -371,7 +375,9 @@ export function toInput(d: Draft, info: ProtocolInfo): InboundInput {
     input.options.auth_timeout = d.authTimeout || undefined
   } else if (d.protocol === 'snell') {
     input.options.snell_version = d.snellVersion
-    input.options.psk = orUndefined(d.psk)
+    input.options.surge = d.snellSurge || undefined
+    // Surge 定制单用户模式不用入站自己的 PSK（服务端清空）；其余情况留空表示自动生成或重新生成。
+    if (!d.snellSurge) input.options.psk = orUndefined(d.psk)
     // 混淆只在版本 5、整形只在版本 6：只发当前版本用得上的那个，服务端也会清掉另一个。
     if (d.snellVersion === 5) input.options.obfs_mode = d.snellObfs
     else input.options.shaping = d.snellShaping

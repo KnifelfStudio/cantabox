@@ -141,6 +141,29 @@ func (s *Inbounds) Delete(ctx context.Context, id int64) error {
 	return expectOneRow(res, "delete inbound", inbound.ErrNotFound)
 }
 
+// BindingCount 返回绑定到这个入站的用户数（含停用与被暂停的）。
+func (s *Inbounds) BindingCount(ctx context.Context, inboundID int64) (int, error) {
+	var n int
+	if err := s.q.QueryRowContext(ctx, "SELECT COUNT(*) FROM user_inbounds WHERE inbound_id = ?", inboundID).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count inbound bindings: %w", err)
+	}
+	return n, nil
+}
+
+// BindingPassword 返回绑定到这个入站的唯一用户的密码；没有绑定时 ok 为 false。
+// 只在 Surge 定制 Snell v6 的校验里用，调用前已确认绑定数不超过 1。
+func (s *Inbounds) BindingPassword(ctx context.Context, inboundID int64) (string, bool, error) {
+	var password string
+	err := s.q.QueryRowContext(ctx, "SELECT password FROM user_inbounds WHERE inbound_id = ? ORDER BY user_id LIMIT 1", inboundID).Scan(&password)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("get inbound binding password: %w", err)
+	}
+	return password, true, nil
+}
+
 // Reorder 把 ids 依次排在 1、2、3……；要在事务里调用，否则中途失败会留下一半的顺序。
 func (s *Inbounds) Reorder(ctx context.Context, ids []int64) error {
 	for i, id := range ids {

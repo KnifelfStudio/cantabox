@@ -163,6 +163,12 @@ func TestBuildURI(t *testing.T) {
 			"snell", "server-psk-123", "node.example.com:24443",
 			map[string]string{"version": "6", "userkey": testPass},
 		},
+		{
+			"snell surge mode uses the user's password as psk and has no userkey",
+			node(inbound.Inbound{Name: "snell-s", Protocol: inbound.Snell, Options: inbound.Options{SnellVersion: 5, Surge: true}}, "node.example.com"),
+			"snell", testPass, "node.example.com:24443",
+			map[string]string{"version": "5"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
