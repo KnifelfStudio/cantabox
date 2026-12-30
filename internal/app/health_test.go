@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"net"
+	"reflect"
 	"testing"
 	"time"
 
@@ -17,8 +18,12 @@ func TestHealthTargets(t *testing.T) {
 	ctx := context.Background()
 	s := newInboundStack(t, "")
 	ins := store.NewInbounds(s.db)
-	mk := func(name string, p inbound.Protocol, port int, enabled bool) inbound.Inbound {
-		in, err := ins.Create(ctx, inbound.Inbound{Name: name, Protocol: p, Port: port, Enabled: enabled, CreatedAt: time.Now()})
+	mk := func(name string, p inbound.Protocol, port int, enabled bool, opts ...inbound.Options) inbound.Inbound {
+		var o inbound.Options
+		if len(opts) > 0 {
+			o = opts[0]
+		}
+		in, err := ins.Create(ctx, inbound.Inbound{Name: name, Protocol: p, Port: port, Enabled: enabled, Options: o, CreatedAt: time.Now()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -31,6 +36,8 @@ func TestHealthTargets(t *testing.T) {
 	naiveBare := mk("naive-bare", inbound.Naive, 20004, true)
 	naiveUsed := mk("naive-used", inbound.Naive, 20005, true)
 	naiveSusp := mk("naive-suspended", inbound.Naive, 20006, true)
+	snellSurgeOne := mk("snell-surge-one", inbound.Snell, 20008, true, inbound.Options{Surge: true})
+	snellSurgeTwo := mk("snell-surge-two", inbound.Snell, 20009, true, inbound.Options{Surge: true})
 
 	users := store.NewUsers(s.db)
 	u, err := users.Create(ctx, user.User{Name: "alice", Enabled: true, SubToken: "t1", CreatedAt: time.Now()})
@@ -44,7 +51,15 @@ func TestHealthTargets(t *testing.T) {
 	if _, err := s.db.ExecContext(ctx, "UPDATE users SET suspended = 'quota' WHERE id = ?", susp.ID); err != nil {
 		t.Fatal(err)
 	}
-	for _, b := range []struct{ user, inbound int64 }{{u.ID, naiveUsed.ID}, {susp.ID, naiveSusp.ID}} {
+	carol, err := users.Create(ctx, user.User{Name: "carol", Enabled: true, SubToken: "t3", CreatedAt: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range []struct{ user, inbound int64 }{
+		{u.ID, naiveUsed.ID}, {susp.ID, naiveSusp.ID},
+		{u.ID, snellSurgeOne.ID},
+		{u.ID, snellSurgeTwo.ID}, {carol.ID, snellSurgeTwo.ID}, // 两个生效用户：核心不输出该入站，健康检查也不应报警
+	} {
 		if err := users.Bind(ctx, b.user, b.inbound, user.Credential{Password: "p"}); err != nil {
 			t.Fatal(err)
 		}
@@ -61,7 +76,7 @@ func TestHealthTargets(t *testing.T) {
 		names = append(names, tg.Name)
 		nets[tg.Name] = tg.Network
 	}
-	if want := []string{"vless", "hy2", "naive-used"}; len(names) != len(want) || names[0] != want[0] || names[1] != want[1] || names[2] != want[2] {
+	if want := []string{"vless", "hy2", "naive-used", "snell-surge-one"}; !reflect.DeepEqual(names, want) {
 		t.Errorf("targets = %v, want %v", names, want)
 	}
 	if nets["vless"] != "tcp" || nets["hy2"] != "udp" {

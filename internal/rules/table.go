@@ -1,6 +1,6 @@
 package rules
 
-// Entry 是分流表里的一行，对应 Clash 配置里的一条规则；三种订阅都按这张表渲染，分流行为因此一致。
+// Entry 是分流表里的一行，对应 Clash 配置里的一条规则；带分流的订阅都按这张表渲染，分流行为因此一致。
 type Entry struct {
 	// Type 是 Clash 的规则类型：分流表用 "RULE-SET"（Value 是 Loyalsoldier 规则集名）、"DOMAIN"、"GEOIP"、"MATCH"（没有 Value），
 	// 自定义规则（ParseCustom）还有 customTypes 里的其他类型。

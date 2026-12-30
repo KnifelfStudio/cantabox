@@ -105,7 +105,7 @@ func TestCantaBoxIsClashWithAVersion(t *testing.T) {
 	}
 }
 
-// 面板的每种协议都写得出；唯一表示不了的是不带 TLS 的 Trojan：它由客户端里的 mihomo 连，而 mihomo 强制 TLS。
+// 面板的每种协议都写得出；唯一表示不了的是不带 TLS 的 Trojan（mihomo 强制 TLS）与 Surge 定制的单用户 Snell（只给 Surge/Clash）。
 func TestCantaBoxUnsupported(t *testing.T) {
 	r := cantaBoxRenderer(t)
 	for _, n := range realNodes(t) {
@@ -116,6 +116,10 @@ func TestCantaBoxUnsupported(t *testing.T) {
 	plain := testNode(inbound.Inbound{Name: "t", Protocol: inbound.Trojan, TLS: inbound.TLS{Mode: inbound.TLSNone}}, "h.example.com")
 	if r.Unsupported(plain) == "" {
 		t.Error("trojan without tls should be left out: mihomo always uses TLS for it")
+	}
+	surge := testNode(inbound.Inbound{Name: "s", Protocol: inbound.Snell, Options: inbound.Options{Surge: true}}, "h.example.com")
+	if r.Unsupported(surge) == "" {
+		t.Error("surge-mode snell should stay out of the CantaBox subscription")
 	}
 }
 

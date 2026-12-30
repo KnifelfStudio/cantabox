@@ -123,12 +123,12 @@ func TestSingBoxTableNoAddress(t *testing.T) {
 	}
 }
 
-// 规则集下载端点：只给已知的 Loyalsoldier 规则集的两种文件；令牌无效、认不出的名字（含旧的 geosite、geoip、路径穿越）与没缓存的都是 ErrNotFound。
+// 规则集下载端点：只给已知的 Loyalsoldier 规则集的三种文件（srs、yaml、Surge 的 list）；令牌无效、认不出的名字（含旧的 geosite、geoip、路径穿越）与没缓存的都是 ErrNotFound。
 func TestServiceRuleSet(t *testing.T) {
 	dir := t.TempDir()
 	cache := rules.Cache{Dir: dir}
 	for name, body := range map[string]string{
-		"loyalsoldier-apple.srs": "SRS-apple", "loyalsoldier-apple.yaml": "payload:\n", "loyalsoldier-apple.list": "DOMAIN,a.example\n", // 旧的 Loon 列表
+		"loyalsoldier-apple.srs": "SRS-apple", "loyalsoldier-apple.yaml": "payload:\n", "loyalsoldier-apple.list": "DOMAIN,a.example\n",
 		"geosite-cn.srs": "SRS-old", "geoip-cn.srs": "SRS-geoip",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
@@ -143,6 +143,7 @@ func TestServiceRuleSet(t *testing.T) {
 	for file, ct := range map[string]string{
 		"loyalsoldier-apple.srs":  "application/octet-stream",
 		"loyalsoldier-apple.yaml": "text/yaml; charset=utf-8",
+		"loyalsoldier-apple.list": "text/plain; charset=utf-8",
 	} {
 		f, err := svc.RuleSet(ctx, "tok-alice", file)
 		if err != nil || f.ContentType != ct {
@@ -158,7 +159,6 @@ func TestServiceRuleSet(t *testing.T) {
 		{"tok-alice", "geosite-cn.srs"},          // 旧文件还留在缓存目录里也不再提供
 		{"tok-alice", "geoip-cn.srs"},
 		{"tok-alice", "loyalsoldier-apple.mrs"},
-		{"tok-alice", "loyalsoldier-apple.list"}, // Loon 列表不再提供
 		{"tok-alice", "loyalsoldier-../apple.srs"},
 		{"tok-alice", ""},
 	} {

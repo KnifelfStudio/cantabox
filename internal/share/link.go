@@ -212,15 +212,22 @@ func naiveLink(n Node) string {
 // snellLink：Snell 是 Surge 的私有协议，没有 URI 规范（Surge 自己用配置行），这是面板自定的 snell://psk@主机:端口?参数 格式，
 // 只为方便地复制与扫码带走这些值，不指望哪个客户端直接认它；能直接导入的是订阅里的 sing-box 格式。
 // userkey 是用户在多用户服务端上的凭据：没有它连不上，而 Surge、Loon、mihomo 的 Snell 都没有这个字段。
+// Surge 定制单用户模式没有 userkey：psk 就是该用户的密码。
 // version 是服务端的版本（5 或 6），不是 sing-box 出站的版本（见 subscription.snellOutbound）。
 func snellLink(n Node) string {
 	o := n.Inbound.Options
-	q := url.Values{"version": {strconv.Itoa(o.SnellVersion)}, "userkey": {n.Account.Password}}
+	q := url.Values{"version": {strconv.Itoa(o.SnellVersion)}}
+	psk := o.PSK
+	if o.Surge {
+		psk = n.Account.Password
+	} else {
+		q.Set("userkey", n.Account.Password)
+	}
 	if o.ObfsMode == "http" {
 		q.Set("obfs", "http")
 	}
 	if o.Shaping != "" && o.Shaping != "default" {
 		q.Set("mode", o.Shaping)
 	}
-	return uri("snell", url.User(o.PSK), "", n, q)
+	return uri("snell", url.User(psk), "", n, q)
 }

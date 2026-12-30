@@ -25,8 +25,8 @@ func newHealth(db *store.DB, mgr *core.Manager, onChange func(health.Change), lo
 	return svc, nil
 }
 
-// healthTargets 列出此刻应当在监听的入站：启用的；Naive、Snell 还要至少有一个生效的用户，否则 sing-box 不会初始化它
-// （见 core.buildInbounds，入站页同样标着"没有用户时不生效"），那不是故障。
+// healthTargets 列出此刻应当在监听的入站：启用的；Naive、Snell 还要有生效的用户（Snell 的 Surge 定制恰好一个），
+// 否则 sing-box 不会初始化它（见 core.buildInbounds，入站页同样标着"没有用户时不生效"），那不是故障。
 // 证书不可用而被核心略去的入站照常列出：它确实没在监听，检查结果里的说明会指向日志。
 func healthTargets(db *store.DB) func(context.Context) ([]health.Target, error) {
 	return func(ctx context.Context) ([]health.Target, error) {
@@ -34,24 +34,28 @@ func healthTargets(db *store.DB) func(context.Context) ([]health.Target, error) 
 		if err != nil {
 			return nil, err
 		}
-		var withUsers map[int64]bool
+		var withUsers map[int64]int
 		out := make([]health.Target, 0, len(all))
 		for _, in := range all {
 			if !in.Enabled {
 				continue
 			}
-			if core.NeedsUsers(in.Protocol) {
+			if core.NeedsUsers(in.Protocol) || in.SurgeSnell() {
 				if withUsers == nil {
 					bindings, err := store.NewUsers(db).ActiveBindings(ctx)
 					if err != nil {
 						return nil, err
 					}
-					withUsers = make(map[int64]bool, len(bindings))
+					withUsers = make(map[int64]int, len(bindings))
 					for _, b := range bindings {
-						withUsers[b.InboundID] = true
+						withUsers[b.InboundID]++
 					}
 				}
-				if !withUsers[in.ID] {
+				if in.SurgeSnell() {
+					if withUsers[in.ID] != 1 {
+						continue
+					}
+				} else if withUsers[in.ID] == 0 {
 					continue
 				}
 			}

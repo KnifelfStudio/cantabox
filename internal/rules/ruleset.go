@@ -46,13 +46,14 @@ func lastSlot(now time.Time) time.Time {
 	return t
 }
 
-// formatsFor 是规则集 s 要缓存的格式：geoip 只有 srs；Loyalsoldier 的是 yaml（Clash 原样用）与 sing-box 的 srs。
+// formatsFor 是规则集 s 要缓存的格式：geoip 只有 srs；Loyalsoldier 的是 yaml（Clash 原样用）、sing-box 的 srs
+// 与 Surge 的 list（都由面板从 yaml 派生）。
 func formatsFor(s Set) []Format {
 	switch s.Kind {
 	case GeoIP:
 		return []Format{SRS}
 	case Loyalsoldier:
-		return []Format{YAML, SRS}
+		return []Format{YAML, SRS, List}
 	}
 	return nil
 }
@@ -156,7 +157,7 @@ type UpdaterConfig struct {
 	Log            *slog.Logger
 }
 
-// Updater 让订阅分流表引用的规则集（yaml、srs 各一份）与服务端路由规则引用的规则集保持新鲜：
+// Updater 让订阅分流表引用的规则集（yaml、srs、Surge 的 list 各一份）与服务端路由规则引用的规则集保持新鲜：
 // 每天本地 3 点更新一次；缓存里缺的立刻补上（新装或重启后不必等到次日）。
 // 失败只记日志、保留旧文件，下一次检查（默认一小时后）再试；订阅照常渲染，拿不到的规则集由渲染器省略，
 // 服务端略去引用它的路由规则。
@@ -264,7 +265,7 @@ func (u *Updater) refresh(ctx context.Context, s Set, slot, now time.Time) error
 	return u.refreshLoyalsoldier(ctx, s, slot, now)
 }
 
-// refreshLoyalsoldier 更新 Loyalsoldier 的一个规则集：yaml 过期才下载，srs 从 yaml 派生。
+// refreshLoyalsoldier 更新 Loyalsoldier 的一个规则集：yaml 过期才下载，srs 与 Surge 的 list 从 yaml 派生。
 // yaml 已是新的而派生文件缺失或过期时（上一次编译失败），直接用缓存的 yaml 重新派生，不再下载：
 // 核心没装好时每小时重试也不会反复拉取几 MB 的列表。
 func (u *Updater) refreshLoyalsoldier(ctx context.Context, s Set, slot, now time.Time) error {
@@ -289,6 +290,15 @@ func (u *Updater) refreshLoyalsoldier(ctx context.Context, s Set, slot, now time
 	}
 	if refreshed {
 		if err := c.write(s, YAML, body, now); err != nil {
+			return err
+		}
+	}
+	if refreshed || c.stale(s, List, slot) {
+		list, err := SurgeSource(behavior, items)
+		if err != nil {
+			return fmt.Errorf("list: %w", err)
+		}
+		if err := c.write(s, List, list, now); err != nil {
 			return err
 		}
 	}

@@ -183,16 +183,16 @@ systemctl start cantabox
 | AnyTLS | 填充方案（padding scheme）：一行一条，`stop=N` 表示前 N 个包之后不再填充，其余每行「包序号=字节范围」，如 `1=100-400`；范围用逗号接多段，`c` 是检查点（后面没数据就停）。留空用内置方案。客户端不用配，连接时会自动采用服务端的方案 |
 | Hysteria2 | 混淆密码（启用 Salamander 混淆）；端口跳跃范围（可多段，如 20000-30000,40000-40100：写进分享链接与订阅，面板自动用 nft 把这些 UDP 端口转发到入站端口，需要容器的 NET_ADMIN 权限与 nft；范围不能盖住其他 UDP 入站的端口，仍要在防火墙与安全组放行）；最大上行/下行带宽（Mbps，留空不限；设了就不允许客户端用 BBR）；忽略客户端带宽（与带宽限制互斥）；伪装：对认证失败的请求返回反向代理、文件服务或固定应答，不伪装时返回 404 |
 | TUIC | 拥塞控制、0-RTT 握手、认证超时 |
-| Snell | 协议版本（v5 稳定版，支持 HTTP 混淆；v6 是测试版，改为流量整形）、PSK（所有用户共用，留空自动生成）、HTTP 混淆、流量整形 |
+| Snell | 协议版本（v5 稳定版，支持 HTTP 混淆；v6 是测试版，改为流量整形）、PSK（所有用户共用，留空自动生成）、HTTP 混淆、流量整形、Surge 定制（单用户模式，见下） |
 
-> Snell 是多用户的：客户端要同时填 PSK 和用户自己的 userkey。目前只有 sing-box 与 CantaBox 客户端支持，Clash Meta 与 v2ray 订阅里不会出现 Snell 节点。
+> Snell 默认是多用户的：客户端要同时填 PSK 和用户自己的 userkey，目前只有 sing-box 与 CantaBox 订阅带这种节点。Surge 与 Clash Meta 没有 userkey 字段，要用 Snell 请在入站里勾选「Surge 定制」：该入站切成单用户模式，固定用户是唯一绑定的用户，PSK 用这个用户的密码，节点只进 Surge 与 Clash Meta 订阅，其他协议与账户不受影响。缺点是这种入站的流量不计入后台统计与配额。v2ray 订阅不含 Snell。
 
 **高级页：**
 
 - **节点地址**：这个入站专用的主机名或 IP，套 CDN 或换域名时填；留空沿用「面板设置」里的节点地址。
 - **监听地址**：留空是 `::`（同时监听 IPv4 与 IPv6），只想监听某个网卡或只要 IPv4 时填。
 - **TCP Fast Open / MPTCP**：要内核支持，不确定就别开。基于 QUIC 的协议没有这些选项。
-- **多路复用**（VLESS、VMess、Trojan）：一条连接承载多个流，省握手，适合大量短连接。服务端开了只是"接受"，客户端要自己也开才会用：Clash 与 sing-box 订阅会替客户端写上，v2ray 订阅（分享链接）没有这一项，要在客户端里手动开。**填充（padding）**打开后，服务端会拒绝没带填充的客户端，订阅照写。VLESS 用 Vision 流控（Reality 加 TCP，缺省配置）时订阅不写多路复用：这时 TCP 本来就走 Vision，客户端同时开多路复用也不会生效。
+- **多路复用**（VLESS、VMess、Trojan）：一条连接承载多个流，省握手，适合大量短连接。服务端开了只是"接受"，客户端要自己也开才会用：Clash、sing-box 与 CantaBox 订阅会替客户端写上，Surge 与 v2ray 订阅（分享链接）没有这一项，要在客户端里手动开。**填充（padding）**打开后，用多路复用的客户端不带填充会被拒，订阅照写。VLESS 用 Vision 流控（Reality 加 TCP，缺省配置）时订阅不写多路复用：这时 TCP 本来就走 Vision，客户端同时开多路复用也不会生效。
 
 ### 端口健康检查
 
@@ -221,10 +221,11 @@ systemctl start cantabox
 
 在用户行的菜单里打开「订阅与分享链接」（列表上方的按钮可以导出所有用户的）：
 
-- **订阅地址**：格式可选「自动识别」、Clash Meta、sing-box、CantaBox、v2ray。自动识别按客户端的 User-Agent 选格式，认不出时给 Clash Meta。订阅响应带剩余流量与到期信息的头，客户端能显示用量。
-- **CantaBox 格式**：给 [CantaBox 桌面客户端](https://github.com/KnifelfStudio/cantabox-gui)用，在客户端里添加订阅时类型选 CantaBox，填同一个订阅地址即可，会自动识别。它是 Clash 订阅的超集：内容与 Clash 订阅相同（自定义规则、分流规则、Clash 订阅模板都适用），另外带上 Clash Meta 连不了的 Naive 与 Snell 节点。其他 Clash 客户端读不了这种格式，不要拿 `?format=cantabox` 的地址给它们用。
+- **订阅地址**：格式可选「自动识别」、Clash Meta、sing-box、CantaBox、Surge、v2ray。自动识别按客户端的 User-Agent 选格式，认不出时给 Clash Meta。订阅响应带剩余流量与到期信息的头，客户端能显示用量。
+- **CantaBox 格式**：给 [CantaBox 桌面客户端](https://github.com/KnifelfStudio/cantabox-gui)用，在客户端里添加订阅时类型选 CantaBox，填同一个订阅地址即可，会自动识别。它是 Clash 订阅的超集（勾选「Surge 定制」的单用户 Snell 只进 Surge 与 Clash Meta 订阅、不在 CantaBox 里）：内容与 Clash 订阅相同（自定义规则、分流规则、Clash 订阅模板都适用），另外带上 Clash Meta 连不了的 Naive 与多用户 Snell 节点。其他 Clash 客户端读不了这种格式，不要拿 `?format=cantabox` 的地址给它们用。
+- **Surge 格式**：以 `#!MANAGED-CONFIG` 开头的 Surge 托管配置，按 Surge 的语法写节点、策略组（`PROXY`、`AUTO`、`FALLBACK`）与分流规则；规则集由面板转成 Surge 的 `.list` 提供。Surge 没有 Naive，Snell 只包含勾选了「Surge 定制」的入站，VMess/Trojan 不支持 gRPC 传输。
 - **分流**：订阅里的分流规则由面板内置，国内直连、其余走代理；规则集由面板每天凌晨 3 点下载并缓存，经订阅地址提供给客户端，客户端不用直连 GitHub。v2ray 订阅只有分享链接，不带分流。
-- **一键导入**：二维码上方「复制」与「保存图片」之间的按钮，用本机装的客户端打开当前选中格式的订阅地址：自动识别与 Clash Meta 走 `clash://`，sing-box 走 `sing-box://`，CantaBox 走 `cantabox://`（要客户端版本支持这个协议）。v2ray 各客户端没有通用的导入协议，不显示按钮。
+- **一键导入**：二维码上方「复制」与「保存图片」之间的按钮，用本机装的客户端打开当前选中格式的订阅地址：自动识别与 Clash Meta 走 `clash://`，sing-box 走 `sing-box://`，CantaBox 走 `cantabox://`（要客户端版本支持这个协议），Surge 走 `surge:///install-config?url=…`（三个斜杠，不带名称）。v2ray 各客户端没有通用的导入协议，不显示按钮。
 - **分享链接**：每个入站一条，带二维码，点击二维码复制图片。也可以下载为文本。
 - **重置**：重置后旧订阅地址立即失效。
 - 没有填写「面板基础域名」时，订阅地址按当前访问面板的地址生成，客户端访问不到时请先去设置里填写。
@@ -358,9 +359,9 @@ PROXY protocol 不在设置页里：面板在会发 PROXY protocol 的前置代�
 
 ### 订阅规则管理
 
-决定 Clash、sing-box 与 CantaBox 订阅里的分流（v2ray 订阅不带分流）。分两块，保存与改动都只影响之后拉取的订阅，不重启核心，客户端更新订阅后生效。
+决定 Clash、sing-box、CantaBox 与 Surge 订阅里的分流（v2ray 订阅不带分流）。分两块，保存与改动都只影响之后拉取的订阅，不重启核心，客户端更新订阅后生效。
 
-**订阅自定义规则**（页面上方）：按 Clash 规则语法写客户端分流规则，一行一条，格式 `类型,值,策略[,no-resolve]`，例如 `DOMAIN-SUFFIX,example.com,DIRECT`。它们写进 Clash、sing-box 与 CantaBox 订阅、排在内置分流表之前，优先级最高；v2ray 订阅不带分流。类型支持 DOMAIN、DOMAIN-SUFFIX、DOMAIN-KEYWORD、IP-CIDR、IP-CIDR6、SRC-IP-CIDR、DST-PORT、PROCESS-NAME，GEOIP 与 GEOSITE 只写进 Clash 订阅（sing-box 客户端没有内置数据）；策略是 `DIRECT`、`REJECT` 或 `PROXY`（节点选择）。`#` 开头是注释，Clash 配置里 `rules:` 下的列表可以直接粘贴；`MATCH` 不支持。出错时提示会指出是第几行。保存不重启核心，客户端更新订阅后生效。
+**订阅自定义规则**（页面上方）：按 Clash 规则语法写客户端分流规则，一行一条，格式 `类型,值,策略[,no-resolve]`，例如 `DOMAIN-SUFFIX,example.com,DIRECT`。它们写进 Clash、sing-box、CantaBox 与 Surge 订阅、排在内置分流表之前，优先级最高；v2ray 订阅不带分流。类型支持 DOMAIN、DOMAIN-SUFFIX、DOMAIN-KEYWORD、IP-CIDR、IP-CIDR6、SRC-IP-CIDR、DST-PORT、PROCESS-NAME，GEOIP 写进 Clash 与 Surge 订阅，GEOSITE 只写进 Clash 订阅（sing-box 与 Surge 客户端没有这类内置数据）；策略是 `DIRECT`、`REJECT` 或 `PROXY`（节点选择）。`#` 开头是注释，Clash 配置里 `rules:` 下的列表可以直接粘贴；`MATCH` 不支持。出错时提示会指出是第几行。保存不重启核心，客户端更新订阅后生效。
 
 **分流规则**：自上而下，第一条命中的生效；自定义规则永远排在它们前面。每一行可以：
 
@@ -369,7 +370,7 @@ PROXY protocol 不在设置页里：面板在会发 PROXY protocol 的前置代�
 - 拖动，或用上移、下移按钮调整顺序。
 - 删除：删掉的规则集回到「添加规则集」的目录里，可以再加。
 
-最后一行是**兜底**（没有规则命中的流量），默认走代理。它不能关、不能删、不能挪动，只能改去向。「添加规则集」从 Loyalsoldier/clash-rules 的目录里选，如 `gfw`（被墙的域名）、`tld-not-cn`（非中国大陆的顶级域名），新加的落在兜底之前，面板会立即下载它。「恢复默认」让整张表回到内置的默认表，添加过的规则集与所有改动都会丢失，自定义规则不受影响。`GEOIP` 行在 sing-box 订阅里会被略过（sing-box 没有这类内置数据）。
+最后一行是**兜底**（没有规则命中的流量），默认走代理。它不能关、不能删、不能挪动，只能改去向。「添加规则集」从 Loyalsoldier/clash-rules 的目录里选，如 `gfw`（被墙的域名）、`tld-not-cn`（非中国大陆的顶级域名），新加的落在兜底之前，面板会立即下载它。「恢复默认」让整张表回到内置的默认表，添加过的规则集与所有改动都会丢失，自定义规则不受影响。`GEOIP` 行在 sing-box 订阅里会被略过（sing-box 没有这类内置数据）；Surge 订阅里 `GEOIP,LAN` 换成 Surge 内置的 `LAN` 规则集。
 
 ### 订阅模板
 

@@ -39,7 +39,7 @@ func PayloadItems(body []byte, classical bool) ([]string, error) {
 		if !ok {
 			return nil, fmt.Errorf("line %d is not a list item", line)
 		}
-		if len(item) >= 2 && item[0] == '\'' && item[len(item)-1] == '\'' {
+		if len(item) >= 2 && (item[0] == '\'' || item[0] == '"') && item[len(item)-1] == item[0] {
 			item = item[1 : len(item)-1]
 		}
 		if !valueRe.MatchString(item) {
@@ -70,6 +70,54 @@ type singBoxHeadless struct {
 	DomainRegex  []string `json:"domain_regex,omitempty"`
 	IPCIDR       []string `json:"ip_cidr,omitempty"`
 	ProcessName  []string `json:"process_name,omitempty"`
+}
+
+// SurgeSource 把一份规则集的各项（PayloadItems 的结果）写成 Surge 规则集文本：一行一条规则，不带策略。
+// behavior 是 LoyalsoldierBehavior；各项去重、保持原顺序。Loyalsoldier 的域名项里 +.x 与 .x 都是后缀，带 * 的用 DOMAIN-WILDCARD。
+func SurgeSource(behavior string, items []string) ([]byte, error) {
+	var b strings.Builder
+	seen := make(map[string]struct{}, len(items))
+	add := func(line string) {
+		if _, dup := seen[line]; dup {
+			return
+		}
+		seen[line] = struct{}{}
+		b.WriteString(line)
+		b.WriteByte('\n')
+	}
+	for _, it := range items {
+		switch behavior {
+		case "ipcidr":
+			p, err := netip.ParsePrefix(it)
+			if err != nil {
+				return nil, fmt.Errorf("%q is not a CIDR", it)
+			}
+			kind := "IP-CIDR"
+			if p.Addr().Is6() {
+				kind = "IP-CIDR6"
+			}
+			add(kind + "," + p.String())
+		case "classical":
+			name, ok := strings.CutPrefix(it, "PROCESS-NAME,")
+			if !ok {
+				return nil, fmt.Errorf("unsupported rule %q (only PROCESS-NAME)", it)
+			}
+			add("PROCESS-NAME," + name)
+		default:
+			v := strings.ToLower(it)
+			switch {
+			case strings.Contains(v, "*"):
+				add("DOMAIN-WILDCARD," + v)
+			case strings.HasPrefix(v, "+."):
+				add("DOMAIN-SUFFIX," + strings.TrimPrefix(v, "+."))
+			case strings.HasPrefix(v, "."):
+				add("DOMAIN-SUFFIX," + strings.TrimPrefix(v, "."))
+			default:
+				add("DOMAIN," + v)
+			}
+		}
+	}
+	return []byte(b.String()), nil
 }
 
 // SingBoxSource 把一份规则集的各项（PayloadItems 的结果）写成 sing-box 的源格式 JSON；behavior 是 LoyalsoldierBehavior。

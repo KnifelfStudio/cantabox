@@ -83,10 +83,12 @@ export interface InboundOptions {
   auth_timeout?: number
   /** Snell：版本 5（有 HTTP 混淆）或 6（流量整形）。 */
   snell_version?: number
-  /** Snell：服务端密钥，所有用户共用；令牌读到的是空串。 */
+  /** Snell：服务端密钥，所有用户共用；令牌读到的是空串。Surge 定制模式下不用（清空）。 */
   psk?: string
   obfs_mode?: string
   shaping?: string
+  /** Snell：Surge 定制单用户模式（固定用户是唯一绑定的用户，psk 用该用户密码，只进 Surge/Clash 订阅，流量不计入统计与配额）。 */
+  surge?: boolean
 }
 
 export interface Inbound {

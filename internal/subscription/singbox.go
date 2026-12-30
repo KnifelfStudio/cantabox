@@ -26,8 +26,14 @@ func (singBox) ContentType() string { return "application/json; charset=utf-8" }
 
 func (singBox) RuleSetFormat() rules.Format { return rules.SRS }
 
-// sing-box 的出站覆盖面板的全部七种协议（singBoxProtocols 有测试盯着），没有表示不了的节点。
-func (singBox) Unsupported(share.Node) string { return "" }
+// sing-box 的出站覆盖面板的全部协议（singBoxProtocols 有测试盯着）；只有 Surge 定制的单用户 Snell 不给它：
+// 这种入站只进 Surge/Clash 订阅，固定用户的密码是 psk，不该出现在别的格式里。
+func (singBox) Unsupported(n share.Node) string {
+	if n.Inbound.SurgeSnell() {
+		return "snell in Surge mode is only for Surge and Clash subscriptions"
+	}
+	return ""
+}
 
 // 配置里固定的出站名：节点选择、自动测速、直连。节点名避开它们（uniqueTags）。
 const (

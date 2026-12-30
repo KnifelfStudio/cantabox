@@ -24,6 +24,10 @@ type Store interface {
 	Cert(ctx context.Context, id int64) (c PanelCert, ok bool, err error)
 	// RulesUsing 返回条件里引用入站 id 的路由规则（5.2，给人看的描述）；没有就是空。
 	RulesUsing(ctx context.Context, id int64) ([]string, error)
+	// BindingCount 返回绑定到这个入站的用户数（含停用与被暂停的）。
+	BindingCount(ctx context.Context, inboundID int64) (int, error)
+	// BindingPassword 返回绑定到这个入站的唯一用户的密码；没有绑定时 ok 为 false。只用于 Surge 定制 v6 的校验。
+	BindingPassword(ctx context.Context, inboundID int64) (password string, ok bool, err error)
 }
 
 // TxRunner 在一个数据库事务里运行 fn：st 绑定这个事务，apply 把事务里的数据库状态应用到 sing-box。
@@ -257,6 +261,26 @@ func (s *Service) Reorder(ctx context.Context, ids []int64) ([]Inbound, error) {
 func (s *Service) validate(ctx context.Context, st Store, in *Inbound) error {
 	if err := Normalize(in); err != nil {
 		return err
+	}
+	// Surge 定制是单用户模式：固定用户就是唯一绑定的用户。已有多个绑定用户时不能切过去。
+	if in.SurgeSnell() && in.ID != 0 {
+		n, err := st.BindingCount(ctx, in.ID)
+		if err != nil {
+			return fmt.Errorf("count inbound bindings: %w", err)
+		}
+		if n > 1 {
+			return invalid("Snell in Surge mode is single-user: unbind the other users first")
+		}
+		// v6 要求 psk 至少 12 字节，Surge 定制的 psk 是绑定用户的密码；提前校验，免得写库后被 sing-box 拒绝。
+		if n == 1 && in.Options.SnellVersion == 6 {
+			password, ok, err := st.BindingPassword(ctx, in.ID)
+			if err != nil {
+				return fmt.Errorf("get inbound binding password: %w", err)
+			}
+			if ok && len(password) < 12 {
+				return invalid(fmt.Sprintf("inbound %q: Snell v6 needs the bound user's password to be at least 12 characters in Surge mode; change the user's credential first", in.Name))
+			}
+		}
 	}
 	if in.TLS.Mode != TLSCert {
 		return nil

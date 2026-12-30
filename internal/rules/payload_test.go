@@ -21,6 +21,7 @@ func TestPayloadItems(t *testing.T) {
 		{"bad character", "payload:\n  - 'a.com; rm'\n", false, nil, true},
 		{"process name with space, classical", "payload:\n  - PROCESS-NAME,Surge 2\n", true, []string{"PROCESS-NAME,Surge 2"}, false},
 		{"process name with space, not classical", "payload:\n  - PROCESS-NAME,Surge 2\n", false, nil, true},
+		{"double quotes", "payload:\n  - \"+.a.com\"\n  - \"b.com\"\n", false, []string{"+.a.com", "b.com"}, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -66,6 +67,38 @@ func TestSingBoxSource(t *testing.T) {
 		t.Error("bad CIDR accepted")
 	}
 	if _, err := SingBoxSource("classical", []string{"DOMAIN,x.com"}); err == nil {
+		t.Error("classical rule other than PROCESS-NAME accepted")
+	}
+}
+
+func TestSurgeSource(t *testing.T) {
+	tests := []struct {
+		name     string
+		behavior string
+		items    []string
+		want     string
+	}{
+		{"domain forms", "domain", []string{"+.x.com", ".y.com", "z.com", "Z.com"},
+			"DOMAIN-SUFFIX,x.com\nDOMAIN-SUFFIX,y.com\nDOMAIN,z.com\n"},
+		{"wildcard", "domain", []string{"a.*.b.com"},
+			"DOMAIN-WILDCARD,a.*.b.com\n"},
+		{"ipv4 and ipv6 cidrs", "ipcidr", []string{"10.0.0.0/8", "fc00::/7"},
+			"IP-CIDR,10.0.0.0/8\nIP-CIDR6,fc00::/7\n"},
+		{"process names", "classical", []string{"PROCESS-NAME,frpc", "PROCESS-NAME,Surge 2"},
+			"PROCESS-NAME,frpc\nPROCESS-NAME,Surge 2\n"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := SurgeSource(tc.behavior, tc.items)
+			if err != nil || string(got) != tc.want {
+				t.Errorf("= %q, %v; want %q", got, err, tc.want)
+			}
+		})
+	}
+	if _, err := SurgeSource("ipcidr", []string{"not-a-cidr"}); err == nil {
+		t.Error("bad CIDR accepted")
+	}
+	if _, err := SurgeSource("classical", []string{"DOMAIN,x.com"}); err == nil {
 		t.Error("classical rule other than PROCESS-NAME accepted")
 	}
 }

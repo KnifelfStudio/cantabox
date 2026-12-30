@@ -77,6 +77,32 @@ describe('certReady', () => {
   })
 })
 
+describe('Snell Surge 模式', () => {
+  it('fromInbound 读回 surge，toInput 发 surge 且不发 psk', () => {
+    const snell = {
+      ...inbound({ mode: 'none' }),
+      protocol: 'snell' as const,
+      options: { snell_version: 5, psk: 'server-psk-123', surge: true },
+    }
+    const d = fromInbound(snell)
+    expect(d.snellSurge).toBe(true)
+    expect(toInput(d, { ...trojan, protocol: 'snell', tls_modes: ['none'], transports: [] }).options).toEqual({
+      snell_version: 5,
+      surge: true,
+      obfs_mode: 'none',
+    })
+  })
+
+  it('关闭时照常提交 psk', () => {
+    const d = { ...emptyDraft(trojan), protocol: 'snell' as const, name: 's', psk: 'my-psk-123456' }
+    expect(toInput(d, { ...trojan, protocol: 'snell', tls_modes: ['none'], transports: [] }).options).toEqual({
+      snell_version: 5,
+      psk: 'my-psk-123456',
+      obfs_mode: 'none',
+    })
+  })
+})
+
 describe('summarize', () => {
   it.each([
     [{ mode: 'tls', cert_id: 3 }, [{ id: 3, domain: 'a.example.com' }], 'Trojan · 端口 23456 · TLS 证书 · a.example.com'],

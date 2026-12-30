@@ -12,6 +12,7 @@ import (
 	"github.com/KnifelfStudio/cantabox/internal/cert"
 	"github.com/KnifelfStudio/cantabox/internal/inbound"
 	"github.com/KnifelfStudio/cantabox/internal/store"
+	"github.com/KnifelfStudio/cantabox/internal/user"
 )
 
 // txRunner 用真实的 SQLite 事务实现 inbound.TxRunner，apply 由测试替换。
@@ -203,6 +204,74 @@ func TestCreateRejectsInvalidInput(t *testing.T) {
 	}
 	if f.tx.applied != 0 {
 		t.Error("invalid input reached sing-box")
+	}
+}
+
+// Surge 定制是单用户模式：已有两个绑定用户时不能切过去；只有一个用户可以。
+func TestUpdateSurgeModeRequiresSingleUser(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	created, err := f.svc.Create(ctx, inbound.Inbound{Name: "s", Protocol: inbound.Snell, Port: 23456})
+	if err != nil {
+		t.Fatal(err)
+	}
+	users := store.NewUsers(f.db)
+	for _, name := range []string{"a", "b"} {
+		u, err := users.Create(ctx, user.User{Name: name, Enabled: true, SubToken: "tok-" + name, CreatedAt: time.Now()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := users.Bind(ctx, u.ID, created.ID, user.Credential{Password: "pw-" + name + "-123"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	edit := created
+	edit.Options.Surge = true
+	var ie *inbound.InputError
+	if _, err := f.svc.Update(ctx, created.ID, edit); !errors.As(err, &ie) {
+		t.Fatalf("err = %v, want *InputError for two bound users", err)
+	}
+	// 解绑一个之后可以切过去。
+	all, _ := users.List(ctx)
+	if err := users.Unbind(ctx, all[1].ID, created.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.svc.Update(ctx, created.ID, edit)
+	if err != nil || !got.Options.Surge || got.Options.PSK != "" {
+		t.Errorf("update = %+v, %v; want surge mode with no psk", got, err)
+	}
+}
+
+// Surge 定制的 Snell v6 用绑定用户的密码作 psk，长度不足 12 字节时要提前拒绝，而不是让 sing-box 拒绝整个配置。
+func TestUpdateSurgeModeV6RequiresLongBoundPassword(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	created, err := f.svc.Create(ctx, inbound.Inbound{Name: "s", Protocol: inbound.Snell, Port: 23456, Options: inbound.Options{SnellVersion: 6}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	users := store.NewUsers(f.db)
+	u, err := users.Create(ctx, user.User{Name: "a", Enabled: true, SubToken: "tok-a", CreatedAt: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := users.Bind(ctx, u.ID, created.ID, user.Credential{Password: "short-pw"}); err != nil {
+		t.Fatal(err)
+	}
+	edit := created
+	edit.Options.Surge = true
+	var ie *inbound.InputError
+	if _, err := f.svc.Update(ctx, created.ID, edit); !errors.As(err, &ie) || !strings.Contains(ie.Msg, "12") {
+		t.Fatalf("err = %v, want an InputError about the 12-character password", err)
+	}
+	if err := users.Unbind(ctx, u.ID, created.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := users.Bind(ctx, u.ID, created.ID, user.Credential{Password: "long-enough-pw-7"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := f.svc.Update(ctx, created.ID, edit); err != nil || !got.Options.Surge {
+		t.Errorf("update = %+v, %v; want Surge mode with a long enough password", got, err)
 	}
 }
 

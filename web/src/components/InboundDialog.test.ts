@@ -2,7 +2,7 @@
 import { createApp, h, nextTick, ref, type App } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Cert } from '../api/certs'
-import type { InboundInput, ProtocolInfo } from '../api/inbounds'
+import type { Inbound, InboundInput, ProtocolInfo } from '../api/inbounds'
 import { i18n, t } from '../i18n'
 import InboundDialog from './InboundDialog.vue'
 import OptionalSelect from './OptionalSelect.vue'
@@ -115,6 +115,27 @@ describe('InboundDialog', () => {
     // 只有基础页的内容在 DOM 里；这正是 draft 放在对话框而不是页签里的原因（上一条测试盯着它）
     const labels = [...document.body.querySelectorAll('[role="tabpanel"] label')].map((l) => l.textContent?.trim())
     expect(labels).toEqual([t('inbounds.protocol'), t('inbounds.name'), t('inbounds.portLabel'), t('inbounds.nodeAddress'), t('inbounds.listenAddress')])
+  })
+
+  it('saves Snell in Surge mode without the inbound PSK', async () => {
+    const submit = vi.fn().mockResolvedValue(undefined)
+    const target: Inbound = {
+      id: 3, name: 's', protocol: 'snell', port: 24000, enabled: true, listener: {}, tls: { mode: 'none' }, transport: {},
+      options: { snell_version: 5, psk: 'server-psk-123' }, created_at: '2026-01-01T00:00:00Z',
+    }
+    const open = ref(false)
+    mountApp(() => h(InboundDialog, { modelValue: open.value, target, protocols: PROTOCOLS, certs: [], nodeHost: '', submit, 'onUpdate:modelValue': (v: boolean) => (open.value = v) }))
+    open.value = true
+    await flush()
+    await openTab(t('inbounds.tabProtocol'))
+    const toggle = document.getElementById([...document.body.querySelectorAll('label')].find((l) => l.textContent?.trim() === t('inbounds.snellSurge'))!.htmlFor)!
+    toggle.click()
+    await flush()
+    expect(document.body.textContent).toContain(t('inbounds.snellSurgeNote'))
+    submitButton().click()
+    await flush()
+    expect(submit.mock.calls[0][0]).toMatchObject({ options: { snell_version: 5, surge: true, obfs_mode: 'none' } })
+    expect(submit.mock.calls[0][0].options.psk).toBeUndefined()
   })
 
   it('keeps a value edited on one tab across switching to another tab and back, and submits it', async () => {

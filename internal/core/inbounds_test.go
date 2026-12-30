@@ -403,6 +403,76 @@ func TestRenderInbound(t *testing.T) {
 
 func mustJSON(v any) string { b, _ := json.Marshal(v); return string(b) }
 
+// Surge 定制的 Snell 是单用户模式：配置里不写 users，psk 取唯一绑定用户的密码；没有或不止一个绑定用户时整个入站不输出。
+func TestRenderSurgeSnell(t *testing.T) {
+	in := normalized(t, inbound.Inbound{Name: "s", Protocol: inbound.Snell, Options: inbound.Options{SnellVersion: 5, ObfsMode: "http", Surge: true}})
+	if in.Options.PSK != "" {
+		t.Fatalf("normalized psk = %q, want empty in surge mode", in.Options.PSK)
+	}
+	bindings := []user.Binding{{UserID: 1, UserName: "alice", InboundID: in.ID, Credential: user.Credential{Password: "alice-pw-123"}}}
+	obj, ok := renderInbound(in, bindings)
+	if !ok {
+		t.Fatal("renderInbound rejected the surge-mode inbound")
+	}
+	if _, has := obj["users"]; has {
+		t.Errorf("surge mode wrote users: %v", obj["users"])
+	}
+	if obj["psk"] != "alice-pw-123" || obj["version"] != 5 || obj["obfs_mode"] != "http" {
+		t.Errorf("inbound = %v, want psk from the bound user, version 5 and http obfs", obj)
+	}
+	if _, ok := renderInbound(in, nil); ok {
+		t.Error("renderInbound accepted surge mode without a bound user")
+	}
+	if _, ok := renderInbound(in, append(bindings, bindings[0])); ok {
+		t.Error("renderInbound accepted surge mode with two bound users")
+	}
+
+	for _, tt := range []struct {
+		name     string
+		bindings []user.Binding
+		want     int
+	}{
+		{"no user: not rendered", nil, 0},
+		{"one user: rendered", bindings, 1},
+		{"two users: not rendered", append(bindings, user.Binding{UserID: 2, UserName: "bob", InboundID: in.ID, Credential: user.Credential{Password: "bob-pw-123"}}), 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			out, err := buildInbounds([]inbound.Inbound{in}, tt.bindings)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(out) != tt.want {
+				t.Errorf("%d inbounds rendered, want %d", len(out), tt.want)
+			}
+		})
+	}
+}
+
+// 真实 sing-box 接受单用户模式的 Snell 入站（没有 users，只有 psk）。
+func TestSurgeSnellPassesRealSingBoxCheck(t *testing.T) {
+	bin := realSingBox(t)
+	in := normalized(t, inbound.Inbound{Name: "s", Protocol: inbound.Snell, Options: inbound.Options{Surge: true}})
+	obj, ok := renderInbound(in, []user.Binding{{UserID: 1, InboundID: in.ID, Credential: user.Credential{Password: "alice-pw-123"}}})
+	if !ok {
+		t.Fatal("renderInbound rejected the surge-mode inbound")
+	}
+	b, err := json.Marshal(map[string]any{
+		"log":       map[string]any{"level": "info"},
+		"inbounds":  []any{obj},
+		"outbounds": []any{map[string]any{"type": "direct", "tag": "direct"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command(bin, "check", "-c", path, "--disable-color").CombinedOutput(); err != nil {
+		t.Fatalf("sing-box check rejected the config: %v\n%s\n%s", err, out, b)
+	}
+}
+
 // 新增协议时漏了 inboundKinds 里的记录，要在这里而不是在用户创建入站时才发现。
 func TestEveryProtocolHasAKind(t *testing.T) {
 	for _, p := range inbound.Protocols() {

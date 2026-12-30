@@ -37,7 +37,6 @@ func TestParseFileLoyalsoldier(t *testing.T) {
 	// Review Focus 4：路径穿越、未知名字、种类与格式不搭的一律认不出；geoip 与旧的 geosite 文件不再提供给客户端。
 	for _, bad := range []string{
 		"loyalsoldier-foo.yaml", "loyalsoldier-foo.srs", "loyalsoldier-../x.yaml", "loyalsoldier-reject.mrs",
-		"loyalsoldier-reject.list", // Loon 列表已不再提供
 		"loyalsoldier-.yaml", "loyalsoldier-Reject.yaml", "geosite-cn.yaml", "geosite-cn.srs", "geosite-cn.mrs", "geoip-cn.srs",
 	} {
 		if _, _, ok := ParseFile(bad); ok {

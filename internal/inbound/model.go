@@ -158,10 +158,13 @@ type Options struct {
 
 	// Snell。PSK 是服务端密钥，所有用户共用（用户各自的 userkey 是他们的凭据，见 user 包）；
 	// 版本 5 有 HTTP 混淆（ObfsMode），版本 6 改为流量整形（Shaping），二者互斥，规范化时清掉不适用的那个。
+	// Surge 是「Surge 定制」单用户模式：勾选后这个入站不写 users，只用 psk 认证，psk 取唯一绑定用户的密码；
+	// 节点只进 Surge/Clash 订阅（它们没有 userkey 字段），流量不计入用户统计与配额。此时 PSK 清空不用。
 	SnellVersion int    `json:"snell_version,omitempty"` // 5 或 6
 	PSK          string `json:"psk,omitempty"`
 	ObfsMode     string `json:"obfs_mode,omitempty"` // 仅版本 5：none / http
 	Shaping      string `json:"shaping,omitempty"`   // 仅版本 6：default / unshaped / unsafe-raw
+	Surge        bool   `json:"surge,omitempty"`     // 仅 Snell：Surge 定制单用户模式
 
 	// VLESS、VMess、Trojan 的多路复用（sing-mux）。服务端开了只是"接受"，客户端要自己也开才会用，所以订阅里会替客户端写上（见 ClientMultiplex）；
 	// 分享链接没有标准字段，v2ray 订阅里没有它。Padding 在服务端是"强制"：开了之后没带 padding 的客户端被拒，订阅因此照写。
@@ -273,6 +276,9 @@ func (in Inbound) ALPN() []string {
 	}
 	return []string{"h3"}
 }
+
+// SurgeSnell 报告入站是不是 Snell 的 Surge 定制单用户模式。
+func (in Inbound) SurgeSnell() bool { return in.Protocol == Snell && in.Options.Surge }
 
 // Network 是入站在服务器上监听的传输层协议：QUIC 的 Hysteria2 与 TUIC 只监听 UDP，其余协议监听 TCP。
 // 健康检查（6.3）据此决定怎么确认端口。Naive 在有 TLS 时 sing-box 也会开 QUIC（UDP），但 TCP 是它的主路径、

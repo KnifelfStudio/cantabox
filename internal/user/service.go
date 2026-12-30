@@ -398,6 +398,14 @@ func (s *Service) credentialsFor(ctx context.Context, st Store, in Input, known 
 	out := map[int64]Credential{}
 	for _, id := range in.InboundIDs {
 		inb := known[id]
+		// Surge 定制的 Snell 入站是单用户模式：固定用户只能是唯一绑定的那个，别的用户不能再绑上来。
+		if inb.SurgeSnell() {
+			for _, o := range others {
+				if o.InboundID == id {
+					return nil, &ConflictError{Msg: fmt.Sprintf("inbound %q is in Surge mode and can only be bound to one user", inb.Name)}
+				}
+			}
+		}
 		c, bound := current[id]
 		t, replaced := typed[id]
 		if bound && !replaced {
@@ -423,6 +431,10 @@ func (s *Service) credentialsFor(ctx context.Context, st Store, in Input, known 
 				return nil, invalid(fmt.Sprintf("inbound %q (%s) has no password", inb.Name, inb.Protocol))
 			}
 			c.Password = t.Password
+		}
+		// Surge 定制用这个用户的密码作 Snell 服务端的 psk；v6 要求 psk 至少 12 字节（sing-box 与 mihomo 都拒绝更短的）。
+		if inb.SurgeSnell() && inb.Options.SnellVersion == 6 && len(c.Password) < 12 {
+			return nil, invalid(fmt.Sprintf("inbound %q: Snell v6 needs a password of at least 12 characters in Surge mode", inb.Name))
 		}
 		for _, o := range others {
 			if o.InboundID != id {
