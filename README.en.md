@@ -25,6 +25,8 @@ A lightweight server panel for sing-box: a single binary backed by SQLite, deplo
 
 > Domains, users and traffic in the screenshots are demo data.
 
+> This project is developed for study and research. It provides no servers, nodes or network access service. Comply with your local laws and regulations; see the [disclaimer](#disclaimer).
+
 ## Features
 
 - **Protocols**: VLESS (Reality), VMess, Trojan, Hysteria2 (port hopping), TUIC, AnyTLS, Naive, Snell; WebSocket, HTTPUpgrade and gRPC transports, multiplexing
@@ -105,6 +107,13 @@ Write requests need `Content-Type: application/json`. Endpoints marked `x-sessio
 ## Development
 
 Requires Go and Node. `make build` builds, `make test` runs every check, `make dev` starts the dev environment. See [docs/architecture.md](docs/architecture.md) (Chinese) for the architecture.
+
+## Disclaimer
+
+- CantaBox is a server panel for sing-box, developed and shared for studying and researching networking technology.
+- This project **provides no servers, proxy nodes, subscriptions or network access service**, and recommends no provider. You bring your own server and create and manage your own nodes and subscriptions.
+- Comply with the laws and regulations of your country or region. Do not use it for any unlawful purpose.
+- This project is released under [GPL-3.0](LICENSE) and comes **with no warranty**. You are responsible for your own use of it and its consequences.
 
 ## License
 

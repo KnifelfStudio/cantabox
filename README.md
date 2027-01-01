@@ -25,6 +25,8 @@
 
 > 截图中的域名、用户与流量均为演示数据。
 
+> 本项目为学习和研究目的开发，不提供服务器、节点或任何网络接入服务。使用时请遵守当地法律法规，详见[免责声明](#免责声明)。
+
 ## 特性
 
 - **协议**：VLESS（Reality）、VMess、Trojan、Hysteria2（端口跳跃）、TUIC、AnyTLS、Naive、Snell；支持 WebSocket、HTTPUpgrade、gRPC 传输与多路复用
@@ -105,6 +107,13 @@ curl -H "Authorization: Bearer cbx_…" https://<面板地址>/<面板路径>/ap
 ## 开发
 
 需要 Go 与 Node。`make build` 构建，`make test` 运行全部检查，`make dev` 启动开发环境。架构见 [docs/architecture.md](docs/architecture.md)。
+
+## 免责声明
+
+- CantaBox 是一个 sing-box 服务端管理面板，为学习和研究网络技术而开发、分享。
+- 本项目**不提供任何服务器、代理节点、订阅或网络接入服务**，也不推荐任何服务商。服务器需要使用者自行准备，节点和订阅由使用者自己创建和管理。
+- 请遵守所在国家和地区的法律法规，不得用于任何违法用途。
+- 本项目按 [GPL-3.0](LICENSE) 发布，**不附带任何担保**。使用者对自己的使用行为及其后果自行负责。
 
 ## 许可证
 
