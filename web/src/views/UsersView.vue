@@ -186,15 +186,19 @@ async function runBatch(action: BatchAction, ids: number[]) {
 }
 
 // 删除与重置流量先确认（勾选的、行菜单里单个的、工具条的"全部"都走这里）。人选在询问时定下；关闭后内容保留，淡出时文字不闪空。
-const pending = ref<{ action: 'delete' | 'reset_traffic'; ids: number[]; title: string } | null>(null)
+// ofSelection：这批人来自勾选，做成了就清空勾选，免得他们混进下一次操作。
+const pending = ref<{ action: 'delete' | 'reset_traffic'; ids: number[]; title: string; ofSelection: boolean } | null>(null)
 const pendingOpen = ref(false)
 
-function ask(action: 'delete' | 'reset_traffic', ids: number[], title: string) {
-  pending.value = { action, ids, title }
+function ask(action: 'delete' | 'reset_traffic', ids: number[], title: string, ofSelection = false) {
+  pending.value = { action, ids, title, ofSelection }
   pendingOpen.value = true
 }
 async function submitPending() {
-  if (pending.value) await runBatch(pending.value.action, pending.value.ids)
+  if (!pending.value) return
+  const { action, ids, ofSelection } = pending.value
+  await runBatch(action, ids)
+  if (ofSelection) selection.clear()
 }
 const askReset = (u: User) => ask('reset_traffic', [u.id], t('users.resetTitle', { name: u.name }))
 const askResetAll = () => ask('reset_traffic', users.value.map((u) => u.id), t('users.resetAllTitle'))
@@ -204,10 +208,11 @@ const describePending = (e: unknown) => (pending.value?.action === 'delete' ? de
 async function onBatch(action: BatchAction) {
   const ids = selection.ids.value
   const n = ids.length
-  if (action === 'delete') return ask(action, ids, t('users.batch.deleteTitle', { n }, n))
-  if (action === 'reset_traffic') return ask(action, ids, t('users.batch.resetTitle', { n }, n))
+  if (action === 'delete') return ask(action, ids, t('users.batch.deleteTitle', { n }, n), true)
+  if (action === 'reset_traffic') return ask(action, ids, t('users.batch.resetTitle', { n }, n), true)
   try {
     await runBatch(action, ids)
+    selection.clear()
   } catch (e) {
     actionError.value = errorText(e)
   }

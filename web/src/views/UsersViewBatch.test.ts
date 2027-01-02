@@ -91,3 +91,13 @@ it('工具条里重置全部用户的流量，与勾选无关', async () => {
   await click(button('重置', confirmBox()!))
   expect(batch).toHaveBeenCalledExactlyOnceWith('reset_traffic', [1, 2])
 })
+
+it('批量操作成功后清空勾选，之前勾的人不会混进下一次操作；失败则保留，好改了再试', async () => {
+  await mount()
+  await click(labelled('选择 bob')!)
+  batch.mockRejectedValueOnce(new Error('核心拒绝了配置'))
+  await click(button('停用'))
+  expect(document.body.textContent).toContain('已选 1 个')
+  await click(button('停用'))
+  expect(document.body.textContent).not.toContain('已选')
+})
