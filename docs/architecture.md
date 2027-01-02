@@ -60,7 +60,7 @@ cantabox/
 | sessions | 登录会话：会话令牌的 SHA-256（`id_hash`）、创建与到期时间（随使用顺延） |
 | api_tokens | API Token 的哈希与备注 |
 | inbounds | 入站：协议、名称、端口（全局唯一）、启用状态、`position`（列表顺序，订阅里的节点照它排；sing-box 配置仍按 id，重排不重启核心）、`node_address`（该入站自己的节点地址，空串沿用全局）；`listener` / `tls` / `transport` / `options` 各一列 JSON（结构见 `internal/inbound`） |
-| users | 用户：名称（唯一）、启用（管理员开关）、配额、到期、重置日、订阅 token（明文）、`suspended`（配额判定算出的暂停原因，与 enabled 互不影响） |
+| users | 用户：名称（唯一）、启用（管理员开关）、配额、到期、重置日、订阅 token（明文）、`suspended`（配额判定算出的暂停原因，与 enabled 互不影响）、`note`（管理员的备注，只进面板自己的 API，订阅、分享链接与核心配置都不读它） |
 | user_inbounds | 用户在某入站下的凭据（uuid/密码，协议用不到的为空串）；对用户和入站都级联删除 |
 | traffic_totals | 用户当前周期累计上下行（采集器按增量累加，重置日清零）；`reset_at` 是这份累计的起点 |
 | traffic_daily | 按天汇总，用于历史图表，不随重置清零 |
@@ -133,7 +133,7 @@ cantabox/
 
 ## 关键流程：配额与到期
 
-`user.Evaluate` / `user.PeriodStart` 是纯函数，规则（到期、超额、重置日与月末）都在它们里面。`user.Service.Enforce` 每 15 秒按当前时间与 `traffic_totals` 判定：先用只读查询看有没有要改的，有才进事务重算，在同一个事务里清零跨过重置日的周期、写 `users.suspended`，暂停状态有变化时 `Apply` 一次（核心只重启一次）。创建与编辑用户走同一段判定，所以调高配额、续期当场恢复。暂停与管理员的 `enabled` 开关是两个状态，配置里只有两者都放行的用户。
+`user.Evaluate` / `user.PeriodStart` 是纯函数，规则（到期、超额、重置日与月末）都在它们里面。`user.Service.Enforce` 每 15 秒按当前时间与 `traffic_totals` 判定：先用只读查询看有没有要改的，有才进事务重算，在同一个事务里清零跨过重置日的周期、写 `users.suspended`，暂停状态有变化时 `Apply` 一次（核心只重启一次）。创建与编辑用户走同一段判定，所以调高配额、续期当场恢复。暂停与管理员的 `enabled` 开关是两个状态，配置里只有两者都放行的用户。批量启停、删除与重置流量（单个和全部重置也走它）是 `user.Service.Batch`：同一个事务里改库、重新判定，有改动才 `Apply` 一次，任何一个用户失败整批回滚。
 
 ## 关键流程：登录人机验证
 
