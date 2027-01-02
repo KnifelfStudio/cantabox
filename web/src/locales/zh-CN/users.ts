@@ -4,7 +4,7 @@ export default {
     columns: { enabled: '启用', name: '名称', inbounds: '入站', usage: '流量', expiry: '到期', actions: '操作' },
     stats: { total: '全部', online: '在线', active: '正常', expiring: '即将到期', exhausted: '已用尽', expired: '已到期', disabled: '停用' },
     onlineHint: '此刻有连接。在线是面板从核心日志里对出来的，尽力而为，对不上的连接不计入。',
-    searchPlaceholder: '搜索名称',
+    searchPlaceholder: '搜索名称或备注',
     allInbounds: '全部入站',
     sort: { label: '排序', created: '创建时间', name: '名称', used: '用量占比', expires: '到期时间' },
     asc: '升序',
@@ -36,6 +36,8 @@ export default {
     // 对话框
     name: '名称',
     nameHint: '只用于在面板里辨认',
+    note: '备注',
+    noteHint: '只有你在面板里看得到，不进订阅和分享链接',
     inbounds: '可使用的入站',
     inboundsEmpty: '还没有入站。先到「入站」页创建一个，再回来给用户绑定。',
     inboundDisabled: '已停用',

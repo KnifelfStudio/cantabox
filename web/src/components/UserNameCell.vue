@@ -14,18 +14,22 @@ defineProps<{ user: User; online: boolean | null }>()
 </script>
 
 <template>
-  <!-- 停用的用户：名字换成次要文字色，不整行半透明。半透明叠在次要文字上只剩约 2:1，停用的也得读得清；入站、规则列表同样处理。 -->
-  <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1" :class="!user.enabled && 'text-muted-foreground'">
-    <Tooltip v-if="online">
-      <TooltipTrigger as-child>
-        <!-- 小圆点只有 8px，悬停提示靠外面这一圈（p-1，再用负外边距抵掉）把可点范围撑大。 -->
-        <span class="-m-1 inline-flex p-1">
-          <span class="size-2 rounded-full" :class="toneDotClass('success')" role="img" :aria-label="t('users.stats.online')" />
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>{{ t('users.onlineHint') }}</TooltipContent>
-    </Tooltip>
-    <span class="font-medium wrap-anywhere">{{ user.name }}</span>
-    <StatusTag v-if="stateBadge(user.state)" :tone="stateBadge(user.state)!.color">{{ stateBadge(user.state)!.text }}</StatusTag>
-  </span>
+  <div class="flex min-w-0 flex-col gap-0.5">
+    <!-- 停用的用户：名字换成次要文字色，不整行半透明。半透明叠在次要文字上只剩约 2:1，停用的也得读得清；入站、规则列表同样处理。 -->
+    <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1" :class="!user.enabled && 'text-muted-foreground'">
+      <Tooltip v-if="online">
+        <TooltipTrigger as-child>
+          <!-- 小圆点只有 8px，悬停提示靠外面这一圈（p-1，再用负外边距抵掉）把可点范围撑大。 -->
+          <span class="-m-1 inline-flex p-1">
+            <span class="size-2 rounded-full" :class="toneDotClass('success')" role="img" :aria-label="t('users.stats.online')" />
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>{{ t('users.onlineHint') }}</TooltipContent>
+      </Tooltip>
+      <span class="font-medium wrap-anywhere">{{ user.name }}</span>
+      <StatusTag v-if="stateBadge(user.state)" :tone="stateBadge(user.state)!.color">{{ stateBadge(user.state)!.text }}</StatusTag>
+    </span>
+    <!-- 备注最多占两行，全文悬停可见、编辑框里也能看到。 -->
+    <span v-if="user.note" class="line-clamp-2 text-sm text-muted-foreground wrap-anywhere" :title="user.note">{{ user.note }}</span>
+  </div>
 </template>

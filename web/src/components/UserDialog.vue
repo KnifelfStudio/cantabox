@@ -13,7 +13,7 @@ import type { Inbound } from '../api/inbounds'
 import type { User, UserInput } from '../api/users'
 import { t } from '../i18n'
 import { PROTOCOL_LABELS } from '../utils/inbounds'
-import { CREDENTIAL_FIELDS, credentialsValid, emptyUserDraft, fromUser, isValidPassword, isValidUuid, toUserInput, type UserDraft } from '../utils/users'
+import { CREDENTIAL_FIELDS, credentialsValid, emptyUserDraft, fromUser, isValidPassword, isValidUuid, NOTE_MAX, toUserInput, type UserDraft } from '../utils/users'
 import FormDialog from './FormDialog.vue'
 import FormField from './FormField.vue'
 import Notice from './Notice.vue'
@@ -117,6 +117,10 @@ async function save() {
           <FieldGroup>
             <FormField v-slot="{ id, describedby }" :label="t('users.name')" :description="t('users.nameHint')">
               <Input :id="id" :ref="focusName" v-model="draft.name" maxlength="64" autocomplete="off" :disabled="busy" :aria-describedby="describedby" />
+            </FormField>
+
+            <FormField v-slot="{ id, describedby }" :label="t('users.note')" :description="t('users.noteHint')">
+              <Input :id="id" v-model="draft.note" :maxlength="NOTE_MAX" autocomplete="off" :disabled="busy" :aria-describedby="describedby" />
             </FormField>
 
             <FormField
