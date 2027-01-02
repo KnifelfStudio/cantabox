@@ -80,12 +80,15 @@ export function useUsers() {
     users.value = users.value.filter((u) => u.id !== id)
   }
 
-  // 批量操作改的是一批用户（删除时还会少几行），以服务端的列表为准；重取失败不算操作失败，下一轮定时刷新会补上。
+  // 批量操作改的是一批用户（删除时还会少几行），以服务端的列表为准。失败也重取：整批被拒常是因为列表过时了。
+  // 重取失败不算操作失败，下一轮定时刷新会补上。
   async function batch(action: api.BatchAction, ids: number[]) {
-    const result = await api.batchUsers(action, ids)
-    generation++
-    await refreshUsers()
-    return result
+    try {
+      return await api.batchUsers(action, ids)
+    } finally {
+      generation++
+      await refreshUsers()
+    }
   }
 
   let timer: ReturnType<typeof setInterval> | undefined

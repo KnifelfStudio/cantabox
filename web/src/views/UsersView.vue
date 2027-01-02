@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, Ellipsis, Plus, Search, Share2, X } from '@lucide/vue'
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, Check, Ellipsis, Minus, Plus, RotateCcw, Search, Share2, X } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationNext, PaginationPrevious } from '@/components/ui/pagination'
@@ -13,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { errorText } from '../api/errors'
-import type { User, UserInput } from '../api/users'
+import type { BatchAction, User, UserInput } from '../api/users'
 import ConfirmDeleteDialog from '../components/ConfirmDeleteDialog.vue'
 import DataTable from '../components/DataTable.vue'
 import EnableSwitch from '../components/EnableSwitch.vue'
@@ -22,11 +23,13 @@ import RowActions from '../components/RowActions.vue'
 import SectionCard from '../components/SectionCard.vue'
 import ShareDialog from '../components/ShareDialog.vue'
 import StatStrip from '../components/StatStrip.vue'
+import UserBatchBar from '../components/UserBatchBar.vue'
 import UserDialog from '../components/UserDialog.vue'
 import UserMoreMenu from '../components/UserMoreMenu.vue'
 import UserNameCell from '../components/UserNameCell.vue'
 import { useConnections } from '../composables/useConnections'
 import { useIsMobile } from '../composables/useMediaQuery'
+import { useRowSelection } from '../composables/useRowSelection'
 import { useUsers } from '../composables/useUsers'
 import { t } from '../i18n'
 import { formatBytes } from '../utils/bytes'
@@ -35,7 +38,7 @@ import { deleteUserErrorText, expiryText, resetText, summarizeUser } from '../ut
 
 const route = useRoute()
 const router = useRouter()
-const { users, inbounds, loaded, loadError, traffic, load, create, update, setEnabled, remove } = useUsers()
+const { users, inbounds, loaded, loadError, traffic, load, create, update, setEnabled, remove, batch } = useUsers()
 const firstLoad = load()
 
 // 在线来自连接数据（与连接页同一个轮询，页面离开即停）；用不着名字，只要 user_id。
@@ -45,7 +48,7 @@ const online = computed(() => onlineUserIds(report.value))
 const isOnline = (u: User) => (online.value ? online.value.has(u.id) : null)
 
 const isMobile = useIsMobile()
-const actionProps = (u: User) => ({ name: u.name, enabled: u.enabled, loading: busyId.value === u.id, disabled: busyId.value !== null })
+const actionProps = (u: User) => ({ name: u.name, enabled: u.enabled, loading: busyId.value === u.id, disabled: busy.value })
 
 // 统计带、入站、搜索与排序都在前端对已取回的整份列表做。统计带数的是全部用户，不受入站与搜索的影响。
 const state = ref<UserFilterState | null>(null)
@@ -99,6 +102,9 @@ watch(
     page.value = Math.min(page.value, Math.max(1, Math.ceil(n / PAGE_SIZE)))
   },
 )
+
+// 勾选的用户。筛选、搜索、按入站过滤一变就清空（排序与翻页保留），批量操作不会落到看不见的人头上。
+const selection = useRowSelection(rows, pageRows, [state, inboundId, query])
 
 // 新建与编辑共用一个对话框。
 const dialogOpen = ref(false)
@@ -164,7 +170,48 @@ watch(
 
 // 改用户会让核心重启，要几秒钟：期间禁用相关控件，失败时提示原因（开关会回到服务端的真实状态）。
 const busyId = ref<number | null>(null)
+const batchBusy = ref(false)
+const busy = computed(() => busyId.value !== null || batchBusy.value)
 const actionError = ref('')
+
+async function runBatch(action: BatchAction, ids: number[]) {
+  batchBusy.value = true
+  actionError.value = ''
+  try {
+    const { changed, skipped } = await batch(action, ids)
+    toast.success(skipped ? t('users.batch.resultSkipped', { n: changed, skipped }, changed) : t('users.batch.result', { n: changed }, changed))
+  } finally {
+    batchBusy.value = false
+  }
+}
+
+// 删除与重置流量先确认（勾选的、行菜单里单个的、工具条的"全部"都走这里）。人选在询问时定下；关闭后内容保留，淡出时文字不闪空。
+const pending = ref<{ action: 'delete' | 'reset_traffic'; ids: number[]; title: string } | null>(null)
+const pendingOpen = ref(false)
+
+function ask(action: 'delete' | 'reset_traffic', ids: number[], title: string) {
+  pending.value = { action, ids, title }
+  pendingOpen.value = true
+}
+async function submitPending() {
+  if (pending.value) await runBatch(pending.value.action, pending.value.ids)
+}
+const askReset = (u: User) => ask('reset_traffic', [u.id], t('users.resetTitle', { name: u.name }))
+const askResetAll = () => ask('reset_traffic', users.value.map((u) => u.id), t('users.resetAllTitle'))
+const describePending = (e: unknown) => (pending.value?.action === 'delete' ? deleteUserErrorText(e, 'users.batch.deleteInUse') : errorText(e))
+
+// 启停可以反悔，直接做；出错显示在页顶（需要确认的两种显示在确认框里）。
+async function onBatch(action: BatchAction) {
+  const ids = selection.ids.value
+  const n = ids.length
+  if (action === 'delete') return ask(action, ids, t('users.batch.deleteTitle', { n }, n))
+  if (action === 'reset_traffic') return ask(action, ids, t('users.batch.resetTitle', { n }, n))
+  try {
+    await runBatch(action, ids)
+  } catch (e) {
+    actionError.value = errorText(e)
+  }
+}
 
 async function toggle(u: User, enabled: boolean | string | number) {
   busyId.value = u.id
@@ -260,6 +307,10 @@ async function submitDisconnect() {
                   <Share2 />
                   {{ t('users.exportLinks') }}
                 </DropdownMenuItem>
+                <DropdownMenuItem :disabled="!users.length || busy" @select="askResetAll">
+                  <RotateCcw />
+                  {{ t('users.resetAllTraffic') }}
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -292,24 +343,54 @@ async function submitDisconnect() {
           </div>
         </div>
 
+        <UserBatchBar
+          v-if="selection.count.value"
+          :count="selection.count.value"
+          :total="rows.length"
+          :can-select-all="selection.canSelectAll.value"
+          :busy="busy"
+          @select-all="selection.selectAll"
+          @clear="selection.clear"
+          @action="onBatch"
+        />
+
         <!-- 宽屏是标准的多列表格；窄屏只有一列：操作换到内容下面，免得名称与说明被挤成一两个字一行 -->
         <template v-if="rows.length">
+          <!-- 手机上没有表头，"选择本页"单占一行 -->
+          <label v-if="isMobile" class="flex items-center gap-3 border-b pb-3 text-sm text-muted-foreground">
+            <Checkbox :model-value="selection.pageState.value" @update:model-value="selection.togglePage($event === true)">
+              <template #default="{ state: checked }">
+                <Minus v-if="checked === 'indeterminate'" />
+                <Check v-else />
+              </template>
+            </Checkbox>
+            {{ t('users.selectPage') }}
+          </label>
           <ul v-if="isMobile" class="divide-y">
-            <li v-for="u in pageRows" :key="u.id" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
+            <li v-for="u in pageRows" :key="u.id" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 last:pb-0">
+              <Checkbox class="mt-0.5 self-start" :model-value="selection.has(u.id)" :aria-label="t('users.selectName', { name: u.name })" @update:model-value="selection.toggle(u.id, $event === true)" />
               <div class="flex min-w-0 flex-1 basis-52 flex-col gap-0.5">
                 <UserNameCell :user="u" :online="isOnline(u)" />
                 <div class="text-sm text-muted-foreground">{{ summarizeUser(u) }}</div>
               </div>
               <RowActions v-bind="actionProps(u)" share @toggle="toggle(u, $event)" @share="openShare(u)" @edit="openEdit(u)" @delete="askDelete(u)">
                 <template #extra>
-                  <UserMoreMenu :name="u.name" :can-disconnect="isOnline(u) === true" :disabled="busyId !== null" @disconnect="askDisconnect(u)" />
+                  <UserMoreMenu :name="u.name" :can-disconnect="isOnline(u) === true" :disabled="busy" @disconnect="askDisconnect(u)" @reset-traffic="askReset(u)" />
                 </template>
               </RowActions>
             </li>
           </ul>
-          <DataTable v-else class="min-w-[960px]">
+          <DataTable v-else class="min-w-[1000px]">
             <TableHeader>
               <TableRow>
+                <TableHead class="w-10">
+                  <Checkbox :model-value="selection.pageState.value" :aria-label="t('users.selectPage')" @update:model-value="selection.togglePage($event === true)">
+                    <template #default="{ state: checked }">
+                      <Minus v-if="checked === 'indeterminate'" />
+                      <Check v-else />
+                    </template>
+                  </Checkbox>
+                </TableHead>
                 <TableHead class="w-18">{{ t('users.columns.enabled') }}</TableHead>
                 <TableHead>{{ t('users.columns.name') }}</TableHead>
                 <TableHead class="w-56">{{ t('users.columns.inbounds') }}</TableHead>
@@ -320,6 +401,7 @@ async function submitDisconnect() {
             </TableHeader>
             <TableBody>
               <TableRow v-for="u in pageRows" :key="u.id">
+                <TableCell><Checkbox :model-value="selection.has(u.id)" :aria-label="t('users.selectName', { name: u.name })" @update:model-value="selection.toggle(u.id, $event === true)" /></TableCell>
                 <TableCell><EnableSwitch v-bind="actionProps(u)" @toggle="toggle(u, $event)" /></TableCell>
                 <TableCell class="whitespace-normal"><UserNameCell :user="u" :online="isOnline(u)" /></TableCell>
                 <TableCell class="whitespace-normal">
@@ -341,7 +423,7 @@ async function submitDisconnect() {
                 <TableCell class="pr-0.5">
                   <RowActions v-bind="actionProps(u)" class="justify-end" :with-switch="false" share @share="openShare(u)" @edit="openEdit(u)" @delete="askDelete(u)">
                     <template #extra>
-                      <UserMoreMenu :name="u.name" :can-disconnect="isOnline(u) === true" :disabled="busyId !== null" @disconnect="askDisconnect(u)" />
+                      <UserMoreMenu :name="u.name" :can-disconnect="isOnline(u) === true" :disabled="busy" @disconnect="askDisconnect(u)" @reset-traffic="askReset(u)" />
                     </template>
                   </RowActions>
                 </TableCell>
@@ -380,6 +462,17 @@ async function submitDisconnect() {
 
   <ConfirmDeleteDialog :open="deleteOpen" :title="t('users.deleteTitle')" :confirm="submitDelete" :describe="deleteUserErrorText" @close="deleteOpen = false">
     {{ t('users.deleteText', { name: deleteTarget?.name ?? '' }) }}
+  </ConfirmDeleteDialog>
+
+  <ConfirmDeleteDialog
+    :open="pendingOpen"
+    :title="pending?.title ?? ''"
+    :action="pending?.action === 'delete' ? '' : t('users.resetAction')"
+    :confirm="submitPending"
+    :describe="describePending"
+    @close="pendingOpen = false"
+  >
+    {{ pending?.action === 'delete' ? t('users.batch.deleteText') : t('users.resetText') }}
   </ConfirmDeleteDialog>
 
   <ConfirmDeleteDialog

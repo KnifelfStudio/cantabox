@@ -132,7 +132,7 @@ export const inboundsText = (u: User) => {
 export const summarizeUser = (u: User): string => [usageText(u), resetText(u), expiryText(u), inboundsText(u)].filter(Boolean).join(' · ')
 
 /** 删除失败的说明：409 是还被路由规则的用户条件引用着（5.5），服务端的原话里列出了这些规则。 */
-export function deleteUserErrorText(err: unknown): string {
-  if (err instanceof ApiError && err.code === 'conflict') return t('users.deleteInUse', { message: err.message })
+export function deleteUserErrorText(err: unknown, inUse = 'users.deleteInUse'): string {
+  if (err instanceof ApiError && err.code === 'conflict') return t(inUse, { message: err.message })
   return errorText(err)
 }
