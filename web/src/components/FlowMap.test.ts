@@ -17,7 +17,7 @@ afterEach(() => {
 
 const inbound = (id: number, name: string, enabled = true) => ({ id, name, enabled, protocol: 'vless', port: 20000 + id }) as Inbound
 const user = (id: number, name: string, over: Partial<User> = {}): User => ({
-  id, name, enabled: true, quota_bytes: 100, expires_at: null, reset_day: 0, inbound_ids: [1], created_at: '', used_bytes: 10, state: 'active', ...over,
+  id, name, enabled: true, quota_bytes: 100, expires_at: null, reset_day: 0, inbound_ids: [1], created_at: '', note: '', used_bytes: 10, state: 'active', ...over,
 })
 const conn = (inbound_id: number, user_id: number) => ({ inbound_id, user_id }) as Connection
 const connections = (...list: Connection[]): ConnectionsReport => ({ available: true, reason: '', now: '', connections: list })

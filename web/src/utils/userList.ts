@@ -13,7 +13,7 @@ export type UserFilterState = UserState | 'online'
 export interface UserFilter {
   state: UserFilterState | null
   inboundId: number | null
-  /** 按名称搜索，不分大小写，首尾空白忽略。 */
+  /** 按名称或备注搜索，不分大小写，首尾空白忽略。 */
   query: string
 }
 
@@ -51,7 +51,7 @@ export function countByState(users: User[], online: ReadonlySet<number> | null):
 }
 
 /**
- * 按状态（或在线）、入站、名称筛选，三者同时生效。
+ * 按状态（或在线）、入站、名称或备注筛选，三者同时生效。
  * 在线不可得时忽略"在线"这一项：统计带上那一格此时不可选，不能让一个看不见的选择把表格筛空。
  */
 export function filterUsers(users: User[], filter: UserFilter, online: ReadonlySet<number> | null): User[] {
@@ -62,7 +62,7 @@ export function filterUsers(users: User[], filter: UserFilter, online: ReadonlyS
       if (online && !online.has(u.id)) return false
     } else if (state && u.state !== state) return false
     if (inboundId !== null && !u.inbound_ids.includes(inboundId)) return false
-    return !query || u.name.toLowerCase().includes(query)
+    return !query || u.name.toLowerCase().includes(query) || u.note.toLowerCase().includes(query)
   })
 }
 

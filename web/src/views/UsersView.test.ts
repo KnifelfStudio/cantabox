@@ -9,7 +9,7 @@ import UsersView from './UsersView.vue'
 // 用户数据换成固定的一份、对话框换成只写出在编辑谁：要验证的是带 ?edit= 进来时打开的是哪一个用户。
 vi.mock('../composables/useUsers', () => ({
   useUsers: () => ({
-    users: ref([{ id: 7, name: 'evan', enabled: true, quota_bytes: 0, expires_at: null, reset_day: 0, inbound_ids: [], created_at: '', used_bytes: 0, state: 'active' } satisfies User]),
+    users: ref([{ id: 7, name: 'evan', enabled: true, quota_bytes: 0, expires_at: null, reset_day: 0, inbound_ids: [], created_at: '', note: '', used_bytes: 0, state: 'active' } satisfies User]),
     inbounds: ref([]), loaded: ref(true), loadError: ref(''), traffic: ref(null), load: vi.fn(async () => {}),
   }),
 }))

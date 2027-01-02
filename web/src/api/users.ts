@@ -19,6 +19,8 @@ export interface User {
   /** 已绑定的入站。凭据由服务端生成，接口不返回。 */
   inbound_ids: number[]
   created_at: string
+  /** 管理员的备注，只在面板里显示。 */
+  note: string
   /** 本周期已用流量（字节，上行 + 下行）。 */
   used_bytes: number
   state: UserState
@@ -36,7 +38,7 @@ export interface CredentialInput {
  * 凭据默认自动生成；`default_password` 是所有用密码的入站共用的密码（编辑时只给新绑定的），`credentials` 对单个入站指定
  * （编辑时对已绑定的入站表示替换，没列出的不变）。接口从不回显凭据。
  */
-export type UserInput = Pick<User, 'name' | 'quota_bytes' | 'expires_at' | 'reset_day' | 'inbound_ids'> & {
+export type UserInput = Pick<User, 'name' | 'quota_bytes' | 'expires_at' | 'reset_day' | 'inbound_ids' | 'note'> & {
   default_password?: string
   credentials?: CredentialInput[]
 }
@@ -48,3 +50,12 @@ export const setUserEnabled = (id: number, enabled: boolean) => request<User>('P
 export const deleteUser = (id: number) => request<void>('DELETE', `users/${id}`)
 /** 换一个新的订阅令牌，旧地址立即失效。不返回新地址：要看它得经 fetchShareLinks。 */
 export const resetSubscription = (id: number) => request<void>('POST', `users/${id}/subscription/reset`)
+
+export type BatchAction = 'enable' | 'disable' | 'delete' | 'reset_traffic'
+/** 实际改了几个、已经是目标状态而跳过几个。 */
+export interface BatchResult {
+  changed: number
+  skipped: number
+}
+/** 对一组用户做同一个操作：一个事务，任何一个失败整批不生效。 */
+export const batchUsers = (action: BatchAction, userIds: number[]) => request<BatchResult>('POST', 'users/batch', { action, user_ids: userIds })

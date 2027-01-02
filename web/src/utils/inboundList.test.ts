@@ -30,6 +30,7 @@ const user = (id: number, inbound_ids: number[]): User => ({
   reset_day: 0,
   inbound_ids,
   created_at: '2026-01-01T00:00:00Z',
+  note: '',
   used_bytes: 0,
   state: 'active',
 })

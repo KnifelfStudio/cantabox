@@ -13,7 +13,7 @@ const NOW = Date.parse('2027-01-02T00:00:00Z')
 const core = (over: Partial<CoreStatus> = {}): CoreStatus => ({ state: 'running', pid: 1, version: '1.14.11', uptime_seconds: 60, restarts: 0, last_error: '', ...over })
 const port = (over: Partial<InboundHealth>): InboundHealth => ({ inbound_id: 1, name: 'JP', protocol: 'tuic', port: 29443, network: 'udp', state: 'ok', detail: '', ...over })
 const health = (...inbounds: InboundHealth[]): HealthReport => ({ available: true, reason: '', checked_at: null, inbounds })
-const user = (over: Partial<User>): User => ({ id: 1, name: 'u', enabled: true, quota_bytes: 0, expires_at: null, reset_day: 0, inbound_ids: [], created_at: '', used_bytes: 0, state: 'active', ...over })
+const user = (over: Partial<User>): User => ({ id: 1, name: 'u', enabled: true, quota_bytes: 0, expires_at: null, reset_day: 0, inbound_ids: [], created_at: '', note: '', used_bytes: 0, state: 'active', ...over })
 const cert = (over: Partial<Cert>): Cert => ({
   id: 1, domain: 'a.com', source: 'acme', names: ['a.com'], challenge: 'dns-01', provider: 'cloudflare', status: 'issued', not_after: new Date(NOW + 60 * DAY).toISOString(),
   cert_file: '', key_file: '', last_result: 'ok', last_error: '', last_result_at: null, created_at: '', renewing: false, ...over,

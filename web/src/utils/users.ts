@@ -15,15 +15,19 @@ export interface UserDraft {
   expiresOn: string
   /** 0 表示不重置。 */
   resetDay: number
+  note: string
   /** 统一密码，空串表示各入站随机生成。 */
   defaultPassword: string
   /** 对单个入站手填的凭据（入站 id → 值）；空串是没填。接口不回显现有凭据，所以编辑时也从空白开始。 */
   credentials: Record<number, { uuid?: string; password?: string }>
 }
 
+/** 备注的长度上限，与后端一致。 */
+export const NOTE_MAX = 256
+
 /** 新建用户默认绑定所有入站：只填名字就得到一个马上能用的用户。 */
 export function emptyUserDraft(allInboundIds: number[]): UserDraft {
-  return { name: '', inboundIds: [...allInboundIds], quotaGb: null, expiresOn: '', resetDay: 0, defaultPassword: '', credentials: {} }
+  return { name: '', inboundIds: [...allInboundIds], quotaGb: null, expiresOn: '', resetDay: 0, note: '', defaultPassword: '', credentials: {} }
 }
 
 /** 各协议的用户用什么登录，与后端 user.credentialKinds 一致：VLESS、VMess 只有 UUID，TUIC 两者都有，其余只有密码。 */
@@ -72,6 +76,7 @@ export function fromUser(u: User): UserDraft {
     quotaGb: u.quota_bytes > 0 ? u.quota_bytes / GIB : null,
     expiresOn: u.expires_at ? toDateValue(new Date(u.expires_at)) : '',
     resetDay: u.reset_day,
+    note: u.note,
     defaultPassword: '',
     credentials: {},
   }
@@ -92,6 +97,7 @@ export function toUserInput(d: UserDraft): UserInput {
     quota_bytes: d.quotaGb ? Math.round(d.quotaGb * GIB) : 0,
     expires_at: d.expiresOn ? endOfDay(d.expiresOn) : null,
     reset_day: d.resetDay,
+    note: d.note.trim(),
     inbound_ids: [...d.inboundIds],
     ...(defaultPassword && { default_password: defaultPassword }),
     ...(credentials.length && { credentials }),

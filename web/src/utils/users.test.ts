@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../api/client'
-import { credentialsValid, deleteUserErrorText, emptyUserDraft, isValidPassword, isValidUuid, toUserInput, typedCredentials } from './users'
+import { credentialsValid, deleteUserErrorText, emptyUserDraft, fromUser, isValidPassword, isValidUuid, toUserInput, typedCredentials } from './users'
 
 describe('deleteUserErrorText', () => {
   it('points at the route rules page on 409 and passes other errors through', () => {
@@ -19,7 +19,13 @@ describe('user credentials', () => {
 
   it('sends nothing extra when nothing was typed', () => {
     const d = draft({ credentials: { 1: { uuid: '  ', password: '' }, 2: {} } })
-    expect(toUserInput(d)).toEqual({ name: 'alice', quota_bytes: 0, expires_at: null, reset_day: 0, inbound_ids: [1, 2, 3] })
+    expect(toUserInput(d)).toEqual({ name: 'alice', quota_bytes: 0, expires_at: null, reset_day: 0, inbound_ids: [1, 2, 3], note: '' })
+  })
+
+  it('carries the note through the form, trimmed', () => {
+    const d = fromUser({ id: 1, name: 'a', enabled: true, quota_bytes: 0, expires_at: null, reset_day: 0, inbound_ids: [], created_at: '', note: 'old', used_bytes: 0, state: 'active' })
+    expect(d.note).toBe('old')
+    expect(toUserInput({ ...d, note: '  给老王的  ' }).note).toBe('给老王的')
   })
 
   it('sends the default password and only the typed overrides of selected inbounds, trimmed', () => {

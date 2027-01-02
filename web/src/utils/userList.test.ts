@@ -14,6 +14,7 @@ const user = (id: number, patch: Partial<User> = {}): User => ({
   reset_day: 0,
   inbound_ids: [],
   created_at: '2026-01-01T00:00:00Z',
+  note: '',
   used_bytes: 0,
   state: 'active',
   ...patch,
@@ -55,6 +56,11 @@ describe('countByState', () => {
 })
 
 describe('filterUsers', () => {
+  it('searches the note as well as the name, ignoring case', () => {
+    const users = [user(1, { name: 'alice', note: 'VIP 客户' }), user(2, { name: 'bob' })]
+    expect(ids(filterUsers(users, { state: null, inboundId: null, query: ' vip ' }, null))).toEqual([1])
+  })
+
   const users = [
     user(1, { name: 'Alice', inbound_ids: [10, 11] }),
     user(2, { name: 'bob', inbound_ids: [11], state: 'expiring' }),
