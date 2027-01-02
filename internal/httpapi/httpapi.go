@@ -277,6 +277,7 @@ func (s *server) panel() http.Handler {
 	api.Handle("DELETE /api/v1/users/{id}/connections", s.requireSession(s.handleCloseUserConnections))
 	api.Handle("GET /api/v1/users", s.requireSession(s.handleListUsers))
 	api.Handle("POST /api/v1/users", s.requireSession(s.handleCreateUser))
+	api.Handle("POST /api/v1/users/batch", s.requireSession(s.handleBatchUsers))
 	api.Handle("GET /api/v1/users/{id}", s.requireSession(s.handleGetUser))
 	api.Handle("PUT /api/v1/users/{id}", s.requireSession(s.handleUpdateUser))
 	api.Handle("PATCH /api/v1/users/{id}", s.requireSession(s.handleSetUserEnabled))

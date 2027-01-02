@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -25,6 +26,7 @@ type fakeUsers struct {
 	onCall   func()
 	got      user.Input // 最近一次收到的 Input
 	enabled  bool       // 最近一次 SetEnabled 的参数
+	batchIDs []int64    // 最近一次 Batch 的 id
 }
 
 func (f *fakeUsers) record(ctx context.Context, op string) error {
@@ -68,6 +70,11 @@ func (f *fakeUsers) Delete(ctx context.Context, id int64) error {
 	return f.record(ctx, fmt.Sprintf("delete %d", id))
 }
 
+func (f *fakeUsers) Batch(ctx context.Context, action user.BatchAction, ids []int64) (user.BatchResult, error) {
+	f.batchIDs = ids
+	return user.BatchResult{Changed: 2, Skipped: 1}, f.record(ctx, "batch "+string(action))
+}
+
 func (f *fakeUsers) called() string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -82,6 +89,7 @@ var userEndpoints = []struct{ method, path, body string }{
 	{"PATCH", "/users/1", `{"enabled":false}`},
 	{"DELETE", "/users/1", "{}"},
 	{"POST", "/users/1/subscription/reset", "{}"},
+	{"POST", "/users/batch", `{"action":"enable","user_ids":[1]}`},
 }
 
 func TestUserRoutesRequireAuth(t *testing.T) {
@@ -280,6 +288,7 @@ func TestUserWritesSurviveClientDisconnect(t *testing.T) {
 		{"PUT", "/users/3", `{"name":"x","inbound_ids":[]}`, "update 3"},
 		{"PATCH", "/users/3", `{"enabled":false}`, "enable 3"},
 		{"DELETE", "/users/3", "{}", "delete 3"},
+		{"POST", "/users/batch", `{"action":"disable","user_ids":[3]}`, "batch disable"},
 	} {
 		t.Run(ep.op, func(t *testing.T) {
 			hn := newHarness(t)
@@ -327,5 +336,21 @@ func TestUserTypedCredentialsReachTheService(t *testing.T) {
 			}
 			hn.users.calls = nil
 		})
+	}
+}
+
+func TestBatchUsersRoute(t *testing.T) {
+	hn := newHarness(t)
+	opt := withCookie(hn.mustLogin(t))
+
+	rec := hn.do("POST", apiPath+"/users/batch", `{"action":"reset_traffic","user_ids":[3,1]}`, opt)
+	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"changed":2,"skipped":1}` {
+		t.Fatalf("batch = %d %s", rec.Code, rec.Body)
+	}
+	if hn.users.called() != "batch reset_traffic" || !slices.Equal(hn.users.batchIDs, []int64{3, 1}) {
+		t.Errorf("service got %q %v", hn.users.called(), hn.users.batchIDs)
+	}
+	if rec := hn.do("POST", apiPath+"/users/batch", `{"action":"enable","user_ids":[1],"force":true}`, opt); rec.Code != http.StatusBadRequest {
+		t.Errorf("unknown field = %d %s", rec.Code, rec.Body)
 	}
 }

@@ -17,6 +17,7 @@ type UserService interface {
 	Update(ctx context.Context, id int64, in user.Input) (user.User, error)
 	SetEnabled(ctx context.Context, id int64, enabled bool) (user.User, error)
 	Delete(ctx context.Context, id int64) error
+	Batch(ctx context.Context, action user.BatchAction, ids []int64) (user.BatchResult, error)
 }
 
 // userRequest 是创建和编辑用户的请求体（编辑是整体替换）。启用状态不在其中：启停走 PATCH，
@@ -179,4 +180,29 @@ func (s *server) handleDeleteUser(w http.ResponseWriter, r *http.Request, _ auth
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// batchUsersRequest 是批量操作的请求体；有哪些 action、各自怎么做在 user.Service.Batch。
+type batchUsersRequest struct {
+	Action  string  `json:"action"`
+	UserIDs []int64 `json:"user_ids"`
+}
+
+type batchUsersResponse struct {
+	Changed int `json:"changed"`
+	Skipped int `json:"skipped"`
+}
+
+func (s *server) handleBatchUsers(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+	var req batchUsersRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		s.writeError(w, r, err)
+		return
+	}
+	res, err := s.cfg.Users.Batch(context.WithoutCancel(r.Context()), user.BatchAction(req.Action), req.UserIDs)
+	if err != nil {
+		s.writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, batchUsersResponse{Changed: res.Changed, Skipped: res.Skipped})
 }

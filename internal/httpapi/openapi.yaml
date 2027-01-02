@@ -932,6 +932,38 @@ paths:
         '422': { $ref: '#/components/responses/ConfigRejected' }
         '500': { $ref: '#/components/responses/StartFailed' }
 
+  /api/v1/users/batch:
+    post:
+      operationId: batchUsers
+      tags: [用户]
+      summary: 批量启用、停用、删除用户或重置流量
+      description: |
+        对一组用户做同一个操作。整批在一个事务里完成，sing-box 最多重启一次；任何一个失败整批都不生效。
+        有不存在的用户 id 时 404；删除时有用户被路由规则引用 409，说明里列出是哪些用户和规则。
+        `enable`、`disable` 对已经是该状态的用户算跳过。`reset_traffic` 清零本周期已用流量（按天的历史保留），
+        因超额暂停的用户随即恢复，已到期与停用的不变。
+      security:
+        - sessionCookie: []
+      x-session-only: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserBatchRequest' }
+      responses:
+        '200':
+          description: 实际改了几个、跳过几个
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserBatchResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/SessionRequired' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ConfigRejected' }
+        '500': { $ref: '#/components/responses/StartFailed' }
+
   /api/v1/users/{id}:
     get:
       operationId: getUser
@@ -3850,6 +3882,18 @@ components:
           writeOnly: true
           items: { $ref: '#/components/schemas/UserCredentialInput' }
           description: 对单个入站手填的凭据，优先于 `default_password`；对已绑定的入站表示替换。`inbound_id` 必须在 `inbound_ids` 里、不能重复，只有 UUID 或只有密码的协议不能填另一项（400）
+    UserBatchRequest:
+      type: object
+      required: [action, user_ids]
+      properties:
+        action: { type: string, enum: [enable, disable, delete, reset_traffic] }
+        user_ids: { type: array, minItems: 1, items: { type: integer, format: int64 }, description: '要操作的用户，重复的只算一次' }
+    UserBatchResult:
+      type: object
+      required: [changed, skipped]
+      properties:
+        changed: { type: integer, description: '实际改了几个' }
+        skipped: { type: integer, description: '已经是目标状态、没有改的' }
     UserCredentialInput:
       type: object
       required: [inbound_id]
