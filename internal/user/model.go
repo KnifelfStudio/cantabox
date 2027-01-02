@@ -21,6 +21,7 @@ type User struct {
 	SubToken   string     // 订阅地址里的令牌；创建时生成，之后只有 subscription 的重置会换掉它
 	InboundIDs []int64    // 已绑定的入站，按 id 升序
 	CreatedAt  time.Time
+	Note       string // 管理员的备注，只在面板里显示：不进订阅、分享链接、sing-box 配置与通知
 
 	Suspended Suspension
 	Used      int64 // 本周期已用（上行 + 下行）
@@ -34,6 +35,7 @@ type Input struct {
 	ExpiresAt  *time.Time
 	ResetDay   int
 	InboundIDs []int64
+	Note       string // 备注，去首尾空白后至多 maxNoteRunes 个字
 	// DefaultPassword 是手填的统一密码：这次新绑定的、用密码登录的入站都用它，空串表示各自随机生成。
 	DefaultPassword string
 	// Credentials 是对单个入站手填的 UUID 或密码，优先于 DefaultPassword；对已绑定的入站表示替换（客户端要更新），

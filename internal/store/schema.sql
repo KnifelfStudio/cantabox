@@ -71,6 +71,7 @@ CREATE TABLE IF NOT EXISTS inbounds (
 -- 它和管理员的启用开关（enabled）是两回事：enabled 是管理员的意愿，suspended 由配额判定算出并随条件变化自动恢复，
 -- 否则重置日到了无从分辨"该自动恢复"还是"管理员停的"。生成配置时两者都要放行（见 Users.ActiveBindings）。
 -- sub_token 是订阅链接里的令牌。订阅链接要把它原样展示给管理员，所以只能明文存放，无法像 API Token 那样存哈希。
+-- note 是管理员自己看的备注（长度由 user.normalize 限制），不进订阅与 sing-box 配置。
 -- AUTOINCREMENT：id 是流量统计与路由规则引用用户的键，删除后不复用。name 原样作为 sing-box 里的用户名（字符限制见 user.normalize）。
 CREATE TABLE IF NOT EXISTS users (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -81,7 +82,8 @@ CREATE TABLE IF NOT EXISTS users (
     expires_at  INTEGER,
     reset_day   INTEGER NOT NULL DEFAULT 0 CHECK (reset_day BETWEEN 0 AND 31),
     sub_token   TEXT    NOT NULL UNIQUE,
-    created_at  INTEGER NOT NULL
+    created_at  INTEGER NOT NULL,
+    note        TEXT    NOT NULL DEFAULT ''
 ) STRICT;
 
 -- 用户在某个入站下的凭据。各协议用到的字段不同（VLESS/VMess 用 uuid，Trojan 等用 password，TUIC 两个都用），

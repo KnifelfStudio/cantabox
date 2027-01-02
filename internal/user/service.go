@@ -59,7 +59,10 @@ type Config struct {
 	OnSuspend func([]SuspensionChange)
 }
 
-const maxNameRunes = 64
+const (
+	maxNameRunes = 64
+	maxNoteRunes = 256
+)
 
 // Service 是用户的增删改查。与入站一样，每次写操作都在同一个事务里"改库并应用到 sing-box"：
 // 用户的启停与绑定会改变配置里的用户列表。
@@ -141,7 +144,7 @@ func (s *Service) Create(ctx context.Context, in Input) (User, error) {
 			return err
 		}
 		created, err := tx.Users.Create(ctx, User{
-			Name: in.Name, Enabled: true, QuotaBytes: in.QuotaBytes, ExpiresAt: in.ExpiresAt, ResetDay: in.ResetDay,
+			Name: in.Name, Enabled: true, QuotaBytes: in.QuotaBytes, ExpiresAt: in.ExpiresAt, ResetDay: in.ResetDay, Note: in.Note,
 			SubToken: token, CreatedAt: s.cfg.Now().UTC().Truncate(time.Second),
 		})
 		if err != nil {
@@ -186,6 +189,7 @@ func (s *Service) Update(ctx context.Context, id int64, in Input) (User, error) 
 		}
 		changed := old
 		changed.Name, changed.QuotaBytes, changed.ExpiresAt, changed.ResetDay = in.Name, in.QuotaBytes, in.ExpiresAt, in.ResetDay
+		changed.Note = in.Note
 		if err := tx.Users.Update(ctx, changed); err != nil {
 			return err
 		}
@@ -296,6 +300,10 @@ func normalize(in *Input) error {
 	// ":" 也不行：Naive 是 HTTP Basic 认证，"用户名:密码" 里的第一个冒号是分隔符，含冒号的用户名永远认证失败。
 	if strings.Contains(in.Name, ">>>") || strings.ContainsAny(in.Name, "]:") || strings.ContainsFunc(in.Name, unicode.IsControl) {
 		return invalid("name must not contain \">>>\", \"]\", \":\" or control characters")
+	}
+	in.Note = strings.TrimSpace(in.Note)
+	if utf8.RuneCountInString(in.Note) > maxNoteRunes {
+		return invalid(fmt.Sprintf("note must be at most %d characters", maxNoteRunes)) // 不带备注原文：错误会进日志
 	}
 	if in.QuotaBytes < 0 {
 		return invalid("quota must not be negative")

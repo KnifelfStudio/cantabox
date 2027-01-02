@@ -218,6 +218,7 @@ func TestCreateValidation(t *testing.T) {
 		{"reset day too big", user.Input{Name: "x", ResetDay: 32}, "reset day"},
 		{"negative reset day", user.Input{Name: "x", ResetDay: -1}, "reset day"},
 		{"unknown inbound", user.Input{Name: "x", InboundIDs: []int64{9999}}, "inbound 9999"},
+		{"long note", user.Input{Name: "x", Note: strings.Repeat("长", 257)}, "note"},
 		{"duplicate name", user.Input{Name: " dup "}, "conflict"},
 	}
 	for _, tc := range tests {
@@ -453,5 +454,30 @@ func TestDeleteRefusedWhileRouteRulesUseTheUser(t *testing.T) {
 	}
 	if err := f.svc.Delete(ctx, a.ID); err != nil {
 		t.Errorf("delete after the rule is gone = %v", err)
+	}
+}
+
+// 备注去首尾空白、按字数限长；改备注不换凭据。
+func TestNoteIsTrimmedAndEditable(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	u, err := f.svc.Create(ctx, user.Input{Name: "a", Note: "  " + strings.Repeat("长", 256) + "  ", InboundIDs: f.ids(inbound.VMess)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := f.svc.Get(ctx, u.ID); got.Note != strings.Repeat("长", 256) || u.Note != got.Note {
+		t.Fatalf("note = %q / %q", u.Note, got.Note)
+	}
+	before, err := f.users.Bindings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated, err := f.svc.Update(ctx, u.ID, user.Input{Name: "a", InboundIDs: f.ids(inbound.VMess)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, _ := f.users.Bindings(ctx)
+	if updated.Note != "" || !reflect.DeepEqual(before, after) {
+		t.Errorf("note = %q, bindings %+v -> %+v", updated.Note, before, after)
 	}
 }

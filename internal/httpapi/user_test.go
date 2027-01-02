@@ -51,7 +51,7 @@ func (f *fakeUsers) Get(ctx context.Context, id int64) (user.User, error) {
 
 func (f *fakeUsers) Create(ctx context.Context, in user.Input) (user.User, error) {
 	f.got = in
-	return user.User{ID: 5, Name: in.Name, Enabled: true, QuotaBytes: in.QuotaBytes, ExpiresAt: in.ExpiresAt, ResetDay: in.ResetDay, InboundIDs: in.InboundIDs, SubToken: "SUB-TOKEN"}, f.record(ctx, "create")
+	return user.User{ID: 5, Name: in.Name, Enabled: true, QuotaBytes: in.QuotaBytes, ExpiresAt: in.ExpiresAt, ResetDay: in.ResetDay, InboundIDs: in.InboundIDs, Note: in.Note, SubToken: "SUB-TOKEN"}, f.record(ctx, "create")
 }
 
 func (f *fakeUsers) Update(ctx context.Context, id int64, in user.Input) (user.User, error) {
@@ -122,7 +122,7 @@ func TestUserCRUDRoutes(t *testing.T) {
 	opt := withCookie(cookie)
 
 	rec := hn.do("POST", apiPath+"/users",
-		`{"name":"alice","quota_bytes":1024,"expires_at":"2027-01-02T03:04:05Z","reset_day":7,"inbound_ids":[1,2]}`, opt)
+		`{"name":"alice","quota_bytes":1024,"expires_at":"2027-01-02T03:04:05Z","reset_day":7,"inbound_ids":[1,2],"note":"vip"}`, opt)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create = %d %s", rec.Code, rec.Body)
 	}
@@ -136,6 +136,9 @@ func TestUserCRUDRoutes(t *testing.T) {
 	}
 	if body["id"] != float64(5) || body["name"] != "alice" || body["enabled"] != true || body["expires_at"] != "2027-01-02T03:04:05Z" {
 		t.Errorf("create body = %s", rec.Body)
+	}
+	if hn.users.got.Note != "vip" || body["note"] != "vip" {
+		t.Errorf("note: service got %q, body = %s", hn.users.got.Note, rec.Body)
 	}
 	// 响应里没有凭据，也没有订阅令牌。
 	if strings.Contains(rec.Body.String(), "SUB-TOKEN") || strings.Contains(rec.Body.String(), "sub_token") ||

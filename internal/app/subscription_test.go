@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"github.com/KnifelfStudio/cantabox/internal/inbound"
 	"github.com/KnifelfStudio/cantabox/internal/rules"
 	"github.com/KnifelfStudio/cantabox/internal/settings"
+	"github.com/KnifelfStudio/cantabox/internal/share"
 	"github.com/KnifelfStudio/cantabox/internal/store"
 	"github.com/KnifelfStudio/cantabox/internal/subscription"
 	"github.com/KnifelfStudio/cantabox/internal/user"
@@ -25,6 +27,7 @@ type subscriptionStack struct {
 	*inboundStack
 	users  *user.Service
 	subs   *subscription.Service
+	prefs  *settings.Service
 	table  *rules.Service
 	cache  rules.Cache
 	userID int64
@@ -64,7 +67,7 @@ func newSubscriptionStack(t *testing.T) *subscriptionStack {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &subscriptionStack{inboundStack: s, users: users, subs: subs, table: table, cache: cache, userID: u.ID}
+	return &subscriptionStack{inboundStack: s, users: users, subs: subs, prefs: settingsSvc, table: table, cache: cache, userID: u.ID}
 }
 
 func (s *subscriptionStack) token(t *testing.T) string {
@@ -241,5 +244,46 @@ func TestSubscriptionFollowsManagedTable(t *testing.T) {
 	}
 	if body, _ := st.render(tok, "clash"); strings.Contains(body, "gfw") {
 		t.Errorf("a disabled rule set is still in the clash subscription:\n%s", body)
+	}
+}
+
+// 备注只给管理员看：订阅的每种格式、订阅详情页与分享链接里都不能有它。
+func TestUserNoteStaysInPanel(t *testing.T) {
+	ctx := context.Background()
+	st := newSubscriptionStack(t)
+	u, err := store.NewUsers(st.db).Get(ctx, st.userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const note = "NOTE-7f3a"
+	if _, err := st.users.Update(ctx, u.ID, user.Input{Name: u.Name, Note: note, InboundIDs: u.InboundIDs}); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for _, format := range []string{"clash", "sing-box", "cantabox", "surge", "v2ray"} {
+		body, err := st.render(u.SubToken, format)
+		if err != nil {
+			t.Fatalf("%s: %v", format, err)
+		}
+		out[format] = body
+	}
+	info, err := st.subs.Info(ctx, u.SubToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out["info"] = fmt.Sprintf("%+v", info)
+	shares, err := newShareService(st.db, st.prefs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	links, err := shares.Links(ctx, share.Request{RequestHost: "sub.example.com"})
+	if err != nil || len(links) == 0 {
+		t.Fatalf("links = %v, %v", links, err)
+	}
+	out["share links"] = fmt.Sprintf("%+v", links)
+	for where, body := range out {
+		if strings.Contains(body, note) {
+			t.Errorf("%s leaks the note: %s", where, body)
+		}
 	}
 }

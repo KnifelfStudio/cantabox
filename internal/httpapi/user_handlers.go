@@ -27,6 +27,7 @@ type userRequest struct {
 	ExpiresAt  *time.Time `json:"expires_at"`
 	ResetDay   int        `json:"reset_day"`
 	InboundIDs []int64    `json:"inbound_ids"`
+	Note       string     `json:"note"`
 	// DefaultPassword 与 Credentials 是手填的凭据（user.Input 里有说明）。PUT 里省略 Credentials 就是已有凭据都不变，
 	// 不像 inbound_ids 那样是"整体替换"：它是对个别入站的覆盖，不是一份完整清单。
 	DefaultPassword string              `json:"default_password"`
@@ -42,7 +43,7 @@ type credentialRequest struct {
 func (r userRequest) input() user.Input {
 	in := user.Input{
 		Name: r.Name, QuotaBytes: r.QuotaBytes, ExpiresAt: r.ExpiresAt, ResetDay: r.ResetDay, InboundIDs: r.InboundIDs,
-		DefaultPassword: r.DefaultPassword,
+		Note: r.Note, DefaultPassword: r.DefaultPassword,
 	}
 	for _, c := range r.Credentials {
 		in.Credentials = append(in.Credentials, user.CredentialInput{InboundID: c.InboundID, UUID: c.UUID, Password: c.Password})
@@ -61,6 +62,7 @@ type userResponse struct {
 	ResetDay   int        `json:"reset_day"`
 	InboundIDs []int64    `json:"inbound_ids"`
 	CreatedAt  time.Time  `json:"created_at"`
+	Note       string     `json:"note"`
 	// UsedBytes 是本周期已用（上行 + 下行）。State 是 active / expiring（即将到期）/ exhausted（流量用尽）/ expired / disabled（管理员停用）；
 	// 超额与到期的用户由服务端自动暂停，重置日到了或调高配额、续期后自动恢复。
 	UsedBytes int64  `json:"used_bytes"`
@@ -74,7 +76,7 @@ func toUserResponse(u user.User) userResponse {
 	}
 	return userResponse{
 		ID: u.ID, Name: u.Name, Enabled: u.Enabled, QuotaBytes: u.QuotaBytes, ExpiresAt: u.ExpiresAt,
-		ResetDay: u.ResetDay, InboundIDs: ids, CreatedAt: u.CreatedAt, UsedBytes: u.Used, State: string(u.State),
+		ResetDay: u.ResetDay, InboundIDs: ids, CreatedAt: u.CreatedAt, Note: u.Note, UsedBytes: u.Used, State: string(u.State),
 	}
 }
 

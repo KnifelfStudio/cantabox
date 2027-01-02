@@ -14,7 +14,7 @@ func sampleUser(name string) user.User {
 	exp := time.Unix(1_800_000_000, 0).UTC()
 	return user.User{
 		Name: name, Enabled: true, QuotaBytes: 5 << 30, ExpiresAt: &exp, ResetDay: 15,
-		SubToken: "tok-" + name, CreatedAt: time.Unix(1_700_000_000, 0).UTC(),
+		Note: "note-" + name, SubToken: "tok-" + name, CreatedAt: time.Unix(1_700_000_000, 0).UTC(),
 	}
 }
 
@@ -122,12 +122,13 @@ func TestUsersUpdateKeepsTokenAndCreatedAt(t *testing.T) {
 	u, _ := repo.Create(ctx, sampleUser("a"))
 
 	u.Name, u.Enabled, u.QuotaBytes, u.ExpiresAt, u.ResetDay = "a2", false, 0, nil, 0
+	u.Note = "changed"
 	u.SubToken, u.CreatedAt = "hijacked", time.Unix(1, 0)
 	if err := repo.Update(ctx, u); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := repo.Get(ctx, u.ID)
-	if got.Name != "a2" || got.Enabled || got.QuotaBytes != 0 || got.ExpiresAt != nil || got.ResetDay != 0 {
+	if got.Name != "a2" || got.Enabled || got.QuotaBytes != 0 || got.ExpiresAt != nil || got.ResetDay != 0 || got.Note != "changed" {
 		t.Errorf("Update did not apply: %+v", got)
 	}
 	if got.SubToken != "tok-a" || !got.CreatedAt.Equal(time.Unix(1_700_000_000, 0)) {

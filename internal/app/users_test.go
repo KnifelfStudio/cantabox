@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -53,6 +54,43 @@ func TestUsersWithoutCore(t *testing.T) {
 	}
 	if err := users.Delete(ctx, u.ID); err != nil {
 		t.Errorf("Delete: %v", err)
+	}
+}
+
+// 只改备注不动核心：配置逐字节不变、进程不换。
+func TestNoteOnlyEditKeepsCoreRunning(t *testing.T) {
+	ctx := context.Background()
+	s := newInboundStack(t, realSingBox(t))
+	if err := s.mgr.Start(ctx); err != nil {
+		t.Fatalf("start core: %v", err)
+	}
+	users, err := newUserService(s.db, s.mgr, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, err := s.svc.Create(ctx, inbound.Inbound{Name: "v", Protocol: inbound.VLESS})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := users.Create(ctx, user.Input{Name: "a", InboundIDs: []int64{in.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(s.cfg.DataDir, "core", "config.json")
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid := s.mgr.Status(ctx).PID
+	if _, err := users.Update(ctx, u.ID, user.Input{Name: "a", Note: "NOTE-7f3a", InboundIDs: []int64{in.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.mgr.Status(ctx).PID; pid == 0 || got != pid || !bytes.Equal(before, after) {
+		t.Errorf("pid %d -> %d, config changed = %v", pid, got, !bytes.Equal(before, after))
 	}
 }
 

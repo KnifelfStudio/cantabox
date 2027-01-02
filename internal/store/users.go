@@ -19,7 +19,7 @@ type Users struct {
 
 func NewUsers(q Querier) *Users { return &Users{q: q} }
 
-const userColumns = "id, name, enabled, quota_bytes, expires_at, reset_day, sub_token, created_at, suspended"
+const userColumns = "id, name, enabled, quota_bytes, expires_at, reset_day, sub_token, created_at, suspended, note"
 
 func scanUser(row interface{ Scan(...any) error }) (user.User, error) {
 	var (
@@ -28,7 +28,7 @@ func scanUser(row interface{ Scan(...any) error }) (user.User, error) {
 		expires          sql.NullInt64
 		suspended        string
 	)
-	if err := row.Scan(&u.ID, &u.Name, &enabled, &u.QuotaBytes, &expires, &u.ResetDay, &u.SubToken, &created, &suspended); err != nil {
+	if err := row.Scan(&u.ID, &u.Name, &enabled, &u.QuotaBytes, &expires, &u.ResetDay, &u.SubToken, &created, &suspended, &u.Note); err != nil {
 		return user.User{}, err
 	}
 	u.Enabled = enabled == 1
@@ -146,8 +146,8 @@ func (s *Users) SetSubToken(ctx context.Context, id int64, token string) error {
 // Create 写入 u（忽略其 ID 与 InboundIDs），返回带上自增 ID 的用户。
 func (s *Users) Create(ctx context.Context, u user.User) (user.User, error) {
 	res, err := s.q.ExecContext(ctx,
-		"INSERT INTO users (name, enabled, quota_bytes, expires_at, reset_day, sub_token, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-		u.Name, u.Enabled, u.QuotaBytes, nullableUnix(u.ExpiresAt), u.ResetDay, u.SubToken, u.CreatedAt.Unix())
+		"INSERT INTO users (name, enabled, quota_bytes, expires_at, reset_day, sub_token, created_at, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+		u.Name, u.Enabled, u.QuotaBytes, nullableUnix(u.ExpiresAt), u.ResetDay, u.SubToken, u.CreatedAt.Unix(), u.Note)
 	if err != nil {
 		return user.User{}, fmt.Errorf("create user: %w", err)
 	}
@@ -158,11 +158,11 @@ func (s *Users) Create(ctx context.Context, u user.User) (user.User, error) {
 	return u, nil
 }
 
-// Update 覆盖 u.ID 对应用户的名称、启用状态、配额、到期与重置日（订阅令牌和创建时间不变）；不存在时返回 user.ErrNotFound。
+// Update 覆盖 u.ID 对应用户的名称、启用状态、配额、到期、重置日与备注（订阅令牌和创建时间不变）；不存在时返回 user.ErrNotFound。
 func (s *Users) Update(ctx context.Context, u user.User) error {
 	res, err := s.q.ExecContext(ctx,
-		"UPDATE users SET name = ?, enabled = ?, quota_bytes = ?, expires_at = ?, reset_day = ? WHERE id = ?",
-		u.Name, u.Enabled, u.QuotaBytes, nullableUnix(u.ExpiresAt), u.ResetDay, u.ID)
+		"UPDATE users SET name = ?, enabled = ?, quota_bytes = ?, expires_at = ?, reset_day = ?, note = ? WHERE id = ?",
+		u.Name, u.Enabled, u.QuotaBytes, nullableUnix(u.ExpiresAt), u.ResetDay, u.Note, u.ID)
 	if err != nil {
 		return fmt.Errorf("update user: %w", err)
 	}
