@@ -14,11 +14,13 @@ import (
 )
 
 type fakeSystem struct {
-	snap sysinfo.Snapshot
-	err  error
+	snap    sysinfo.Snapshot
+	err     error
+	history []sysinfo.HistoryPoint
 }
 
 func (f *fakeSystem) Snapshot() (sysinfo.Snapshot, error) { return f.snap, f.err }
+func (f *fakeSystem) History() []sysinfo.HistoryPoint     { return f.history }
 
 func TestSystemRoute(t *testing.T) {
 	hn := newHarness(t)
@@ -82,5 +84,32 @@ func TestSystemRoute(t *testing.T) {
 	}
 	if body := rec.Body.String(); strings.Contains(body, "boom") {
 		t.Errorf("internal error leaked to the client: %s", body)
+	}
+}
+
+func TestSystemHistoryRoute(t *testing.T) {
+	hn := newHarness(t)
+	cookie := hn.mustLogin(t)
+	_, token := hn.createToken(t, cookie, "monitor")
+	path := apiPath + "/system/history"
+
+	if rec := hn.do("GET", path, ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("without credentials: %d, want 401", rec.Code)
+	}
+
+	// 面板刚启动：空列表，不是 null 也不是 503（前端照样能画出空的坐标）。
+	hn.sys.history = []sysinfo.HistoryPoint{}
+	if rec := hn.do("GET", path, "", withCookie(cookie)); rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != `{"step_seconds":300,"points":[]}` {
+		t.Errorf("empty: %d %s", rec.Code, rec.Body)
+	}
+
+	// 整格没读出来的指标是 null，前端据此断开曲线而不是画成 0。
+	cpu, peak, rx := 12.5, 61.0, 1000.0
+	hn.sys.history = []sysinfo.HistoryPoint{{At: time.Date(2027, 1, 1, 8, 5, 0, 0, time.UTC), CPU: &cpu, CPUPeak: &peak, Rx: &rx, RxPeak: &rx, Tx: &rx}}
+	want := `{"step_seconds":300,"points":[{"at":"2027-01-01T08:05:00Z","cpu_percent":12.5,"cpu_peak_percent":61,"memory_percent":null,"rx_bytes_per_sec":1000,"rx_peak_bytes_per_sec":1000,"tx_bytes_per_sec":1000}]}`
+	for name, opt := range map[string]reqOpt{"session": withCookie(cookie), "token": withBearer(token)} {
+		if rec := hn.do("GET", path, "", opt); rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != want {
+			t.Errorf("%s: %d %s\nwant %s", name, rec.Code, rec.Body, want)
+		}
 	}
 }

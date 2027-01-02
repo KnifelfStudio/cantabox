@@ -1,7 +1,6 @@
-import type { Connection, ConnectionsReport } from '../api/connections'
+import type { Connection } from '../api/connections'
 import { t } from '../i18n'
 import { formatBytes } from './bytes'
-import { pushSample } from './series'
 import { formatDuration } from './time'
 
 /** 页面上最多画多少行：轮询每几秒就重画一次，几千行会让页面发卡；汇总仍按全部连接算。 */
@@ -216,30 +215,3 @@ export const trafficText = (up: number, down: number) => `↑ ${formatBytes(up)}
 
 /** 连接已持续多久。 */
 export const ageText = (c: Connection, now: string) => formatDuration(ageSeconds(now, c.start))
-
-/** TCP 与 UDP 的连接条数（别的协议只计入总数）。 */
-export function countNetworks(conns: Connection[]): { tcp: number; udp: number } {
-  let tcp = 0
-  let udp = 0
-  for (const c of conns) {
-    const n = c.network.toLowerCase()
-    if (n === 'tcp') tcp++
-    else if (n === 'udp') udp++
-  }
-  return { tcp, udp }
-}
-
-/** 总览连接图的数据：TCP 与 UDP 的条数。 */
-export interface ConnSeries {
-  tcp: number[]
-  udp: number[]
-}
-
-export const emptyConnSeries = (): ConnSeries => ({ tcp: [], udp: [] })
-
-/** 把一次连接报告加进曲线。核心没运行或不带接口（available 为 false）时连接数是未知而不是 0，不入曲线。 */
-export function pushConnections(series: ConnSeries, report: ConnectionsReport): ConnSeries {
-  if (!report.available) return series
-  const { tcp, udp } = countNetworks(report.connections)
-  return { tcp: pushSample(series.tcp, tcp), udp: pushSample(series.udp, udp) }
-}

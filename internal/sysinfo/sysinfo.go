@@ -159,6 +159,7 @@ type Sampler struct {
 	snap Snapshot
 	ok   bool
 	err  error
+	hist history
 }
 
 func NewSampler(cfg SamplerConfig) (*Sampler, error) {
@@ -192,6 +193,7 @@ func (s *Sampler) Tick(ctx context.Context) error {
 	s.err = nil
 	if s.hasPrev {
 		s.snap, s.ok = compute(s.prev, cur, now.Sub(s.prevAt)), true
+		s.hist.add(now, s.snap)
 	}
 	s.mu.Unlock()
 	s.prev, s.prevAt, s.hasPrev = cur, now, true
@@ -209,6 +211,13 @@ func (s *Sampler) Snapshot() (Snapshot, error) {
 		return Snapshot{}, ErrNotReady
 	}
 	return s.snap, nil
+}
+
+// History 返回最近 24 小时的历史，按时间升序；还没有快照时是空列表。读取失败的那段时间没有点。
+func (s *Sampler) History() []HistoryPoint {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.hist.list()
 }
 
 // Run 立即采样一次，之后按间隔采样，直到 ctx 取消。

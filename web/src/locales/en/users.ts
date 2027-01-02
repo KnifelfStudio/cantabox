@@ -23,6 +23,7 @@ export default {
     shareAll: 'Export subscriptions and share links of all users',
     empty: 'No users yet. Click "New user", give it a name and choose its inbounds; credentials are generated automatically.',
     deleteTitle: 'Delete user',
+    notFound: 'This user no longer exists',
     deleteText: 'After deleting "{name}", its credentials stop working immediately and clients using them are disconnected. This cannot be undone.',
     deleteInUse: 'This user is still used by route rules. Remove the user from the user conditions of these rules on the "Route rules" page first: {message}',
     states: { expiring: 'Expiring soon', exhausted: 'Quota used up', expired: 'Expired' },

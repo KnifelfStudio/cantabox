@@ -1249,6 +1249,20 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '503': { $ref: '#/components/responses/Unavailable' }
 
+  /api/v1/system/history:
+    get:
+      operationId: getSystemHistory
+      tags: [流量与状态]
+      summary: 最近 24 小时的服务器状态历史
+      description: 令牌也可以读。每 5 分钟一格，按时间升序；只在内存里，面板重启后重新积累（刚启动时 `points` 为空）。没有读数的时段没有对应的格。
+      responses:
+        '200':
+          description: 历史
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SystemHistory' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /api/v1/health:
     get:
       operationId: getHealth
@@ -3950,6 +3964,25 @@ components:
           type: array
           items: { type: string, enum: [cpu, memory, disk, network, uptime] }
           description: 这次读不出来的指标；对应的数字不可信
+    SystemHistory:
+      type: object
+      required: [step_seconds, points]
+      properties:
+        step_seconds: { type: integer, format: int64, description: '一格的时长' }
+        points:
+          type: array
+          items:
+            type: object
+            description: 一格的平均值，CPU 与下行另带峰值；整格都没读出来的指标是 null
+            required: [at, cpu_percent, cpu_peak_percent, memory_percent, rx_bytes_per_sec, rx_peak_bytes_per_sec, tx_bytes_per_sec]
+            properties:
+              at: { type: string, format: date-time, description: '这一格的起点' }
+              cpu_percent: { type: number, format: double, nullable: true }
+              cpu_peak_percent: { type: number, format: double, nullable: true }
+              memory_percent: { type: number, format: double, nullable: true }
+              rx_bytes_per_sec: { type: number, format: double, nullable: true }
+              rx_peak_bytes_per_sec: { type: number, format: double, nullable: true }
+              tx_bytes_per_sec: { type: number, format: double, nullable: true }
     Usage:
       type: object
       required: [used_bytes, total_bytes]

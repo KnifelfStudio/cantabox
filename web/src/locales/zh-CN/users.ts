@@ -22,6 +22,7 @@ export default {
     shareAll: '导出所有用户的订阅与分享链接',
     empty: '还没有用户。点击「新建用户」，起个名字、选好可用的入站，凭据会自动生成。',
     deleteTitle: '删除用户',
+    notFound: '这个用户已经不存在',
     deleteText: '删除「{name}」后，其凭据立即失效，正在使用的客户端会断开，且无法恢复。',
     deleteInUse: '这个用户还被路由规则引用着，先在「路由规则」页把他从这些规则的用户条件里去掉：{message}',
     states: { expiring: '即将到期', exhausted: '流量用尽', expired: '已到期' },

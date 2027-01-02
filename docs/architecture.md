@@ -161,6 +161,8 @@ cantabox/
 
 `sysinfo.Sampler` 在后台每 2 秒经 `Source`（`HostSource`，gopsutil）读一次原始读数（累计 CPU 时间、内存、数据目录所在磁盘、各物理网卡累计字节、开机时长），由相邻两次读数算出 CPU 占用与网络速率（纯函数 `compute`，网络按物理网卡逐块相减再求和），缓存最新快照；`GET /api/v1/system` 只读缓存，请求不触发采样。某一类指标读不出来只影响它自己（响应里的 `unavailable` 列出它们）；五类全部读不出来时快照返回 `ErrUnavailable`（503 `metrics_unavailable`），不给旧数字；原因只在采样器的日志里记一次；第一轮采样完成前返回 503 `not_ready`。sing-box 的状态与版本由 `GET /core` 提供，不在这里。
 
+每份快照同时记进 `history`（同一个包，`history.go`）：按 5 分钟墙钟对齐的格，存 CPU、内存、上下行的平均值与 CPU、下行的峰值，只留最近 24 小时，由 `GET /api/v1/system/history` 读出。只在内存里，面板重启就重新积累，换来不必每几秒写一次数据库；整格没读出来的指标是 null，没有快照的时段没有格，前端据此断开曲线而不是画成 0。
+
 ## 关键流程：备份与恢复
 
 备份是 tar.gz：清单、数据库快照（`store.DB.Snapshot`，`VACUUM INTO`）、`secret.key`、`certs/`，可选用口令整体加密（`backup/crypt.go`）。`backup` 只认识文件系统与两个小接口：`Database`（快照，`*store.DB` 实现）与 `Preparer`（检查并改写暂存的库，`app.prepareRestore` 组合 `store.OpenRestore` 与 `DB.PrepareRestore`）。
@@ -266,7 +268,7 @@ Handler：Request.TLS == nil 且没有 X-Forwarded-Proto 且 Host == 基础域�
 web/src/
   api/          与后端交互的类型和函数
   composables/  跨组件的状态与逻辑（useAuth、useServerStatus、useCommandPalette、useSidebarOpen、useThemeMode ...）；定时取数的页面用 usePolling
-  components/   通用与页面级组件：StatStrip（列表页顶部的统计带，可点击的单选筛选）、PanelDialog（总览里以弹窗打开日志、备份、核心版本、面板更新的外框）、
+  components/   通用与页面级组件：StatStrip（列表页顶部的统计带，可点击的单选筛选）、PanelDialog（总览里以弹窗打开日志、备份、核心版本、面板更新、流量趋势的外框）、
                 CommandPalette（Ctrl/⌘ K）、RowActions 与 EnableSwitch（行内启停、编辑、删除）、DataTable（宽屏多列表格的外框）、TagTable（出站与 DNS 服务器共用的表格）、RuleList（可拖放排序的规则列表）、
                 表单件 FormField、FormDialog、NumberInput、PasswordInput、OptionalSelect、SwitchField，提示 Notice 与卡片 SectionCard、PageHeader，各类对话框与设置卡片
     ui/         shadcn-vue CLI 生成的官方组件（不手改，个别文件头带「改动」说明的是例外）
@@ -283,7 +285,9 @@ web/src/
   router/
 ```
 
-菜单（侧栏）分「运行 / 代理 / 系统」三组，出站与路由各占一项，以及可展开的「面板设置」；日志、备份与恢复、核心版本、面板更新不是菜单项，在总览顶部的操作栏里以弹窗打开。列表页（用户、入站、出站、DNS）统一为"统计带（可选）→ 工具栏 → 表格卡"，宽屏是带表头的多列 `DataTable`，手机宽度是名称加说明、操作换到下面的单列。弹窗与命令面板的动作用路由 query 寻址（总览的 `?open=`、用户与入站页的 `?new=1`、设置页的 `?tab=`），页面处理后自己去掉参数，页面不需要认识命令面板。
+总览（HomeView）的数据都由 `useOverview` 取：各项按自己变化的快慢轮询，待处理事项由纯函数 `utils/overviewIssues` 得出（没取到的来源另由 `uncheckedSources` 说明，不能当成正常）。三栏线路图是 `FlowMap`，连线由 `utils/flow` 按行高与连接数算出，行高与卡片里的行用同一条规则，不去量每一行的位置；24 小时曲线是 `HistoryChart`，横轴按时间而不是点的序号，几条曲线共用一个记时刻的游标。
+
+菜单（侧栏）分「运行 / 代理 / 系统」三组，出站与路由各占一项，以及可展开的「面板设置」；日志、备份与恢复、核心版本、面板更新不是菜单项，在总览顶部的操作按钮里以弹窗打开。列表页（用户、入站、出站、DNS）统一为"统计带（可选）→ 工具栏 → 表格卡"，宽屏是带表头的多列 `DataTable`，手机宽度是名称加说明、操作换到下面的单列。弹窗与命令面板的动作用路由 query 寻址（总览的 `?open=`、用户与入站页的 `?new=1`、`?edit=<id>`、设置页的 `?tab=`），页面处理后自己去掉参数，页面不需要认识命令面板。
 
 页面只通过 `api/` 和 composable 取数据；样式只用 Tailwind 工具类和官方令牌（`bg-background`、`text-muted-foreground`……），不写硬编码颜色和间距，状态色只经 `utils/tone.ts`；界面文案一律经 `t()` 取自 `locales/`，源码里不写中文（`locales/hardcoded.test.ts` 盯着）。
 

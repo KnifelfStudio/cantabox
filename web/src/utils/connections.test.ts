@@ -1,17 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { setLocale } from '../i18n'
-import type { Connection, ConnectionsReport } from '../api/connections'
+import type { Connection } from '../api/connections'
 import {
   ageSeconds,
   connDetails,
   connFilterOptions,
-  countNetworks,
   emptyConnFilter,
-  emptyConnSeries,
   filterConnections,
   isFiltering,
   parseConnQuery,
-  pushConnections,
   sourceText,
   summarizeByUser,
   summaryDetails,
@@ -124,30 +121,6 @@ describe('英文', () => {
     } finally {
       setLocale('zh-CN')
     }
-  })
-})
-
-describe('countNetworks', () => {
-  it.each([
-    ['没有连接', [], { tcp: 0, udp: 0 }],
-    ['TCP 与 UDP 分开数', [conn({}), conn({ network: 'udp' }), conn({}), conn({ network: 'UDP' })], { tcp: 2, udp: 2 }],
-    ['别的协议不计入', [conn({ network: 'icmp' }), conn({})], { tcp: 1, udp: 0 }],
-  ])('%s', (_name, conns, want) => {
-    expect(countNetworks(conns)).toEqual(want)
-  })
-})
-
-describe('pushConnections', () => {
-  const report = (over: Partial<ConnectionsReport>): ConnectionsReport => ({ available: true, reason: '', now: '', connections: [], ...over })
-
-  it('可用时 TCP 与 UDP 各加一个点（0 条也是真实的 0）', () => {
-    expect(pushConnections(emptyConnSeries(), report({}))).toEqual({ tcp: [0], udp: [0] })
-    expect(pushConnections({ tcp: [1], udp: [2] }, report({ connections: [conn({}), conn({ network: 'udp' })] }))).toEqual({ tcp: [1, 1], udp: [2, 1] })
-  })
-
-  it.each(['unsupported', 'not_running'] as const)('核心不可用（%s）时不入曲线，不把"未知"画成 0', (reason) => {
-    const before = { tcp: [3], udp: [4] }
-    expect(pushConnections(before, report({ available: false, reason }))).toEqual(before)
   })
 })
 

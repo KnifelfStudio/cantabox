@@ -1,10 +1,11 @@
-// 重拍 README 的演示截图（docs/screenshots/{zh-CN,en}/*.webp）。在仓库根目录跑，约 4 分钟：
+// 重拍 README 的演示截图（docs/screenshots/{zh-CN,en}/*.webp）。在仓库根目录跑，约 1 分钟：
 //
 //   make core                                  # 只需一次：带统计接口的 sing-box
 //   node scripts/screenshots.mjs               # 截图里的版本号默认取最新标签，VERSION=1.2.3 可指定
 //
 // 需要 Node 24+、Go、openssl 和本机的 Chrome（装在别处用 CHROME 指定）。面板、客户端和下载源都只在本机，
-// 数据是临时目录里的演示数据；总览页的 CPU、内存、磁盘、网速是本机的真实读数。
+// 数据是临时目录里的演示数据；总览页的 CPU、内存、磁盘、网速、核心启动时刻与 24 小时曲线由脚本编好（刚启动的面板
+// 还没有历史，本机的读数也不像一台服务器），其余都来自真的面板。
 import { execFileSync, spawn } from 'node:child_process'
 import { copyFileSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
@@ -87,6 +88,7 @@ await api('POST', 'auth/login', { username: 'admin', password: 'admin' })
 await api('PUT', 'account', { username: creds.username, new_password: creds.password })
 await api('POST', 'auth/login', creds)
 await api('PUT', 'settings', { node_address: '', domain: 'panel.example.com', port: PORT, panel_path: 'cantabox' })
+await api('PUT', 'route/settings', { final: 'direct', block_private: false }) // 下载源在本机，新装缺省的「禁止访问内网与本机」会拦住它
 const cert = await api('POST', 'certs/upload', { certificate: readFileSync(certFile, 'utf8'), private_key: readFileSync(keyFile, 'utf8') })
 
 const [hk, jp] = ['hk.example.com', 'jp.example.com']
@@ -180,8 +182,47 @@ await sleep(1000)
 for (let i = 0; i < 15; i++) download(proxies[i % proxies.length])
 await sleep(12_000)
 if (!(await api('GET', 'connections')).connections?.length) throw new Error('没有造出在线连接，看 client-*.log')
+// 核心刚启动的 15 秒不检查端口，查完之前总览与入站页都写着「还没查到」。
+for (let i = 0; !(await api('GET', 'health')).inbounds.length; i++) {
+  if (i === 30) throw new Error('端口检查一直没有结果')
+  await sleep(2000)
+}
 
-console.log('截图（总览页要等 3 分钟曲线）')
+// 总览的服务器读数：一天里白天高、夜里低，傍晚一个高峰。带种子，两种语言截出来是同一条曲线。
+const MiB = 1024 ** 2
+const history = (() => {
+  const step = 300
+  const n = 86400 / step
+  const end = Math.floor(Date.now() / 1000 / step) * step
+  let seed = 7
+  let drift = 0
+  const points = Array.from({ length: n }, (_, i) => {
+    const f = (i + 1) / n
+    seed = (seed * 16807) % 2147483647
+    drift = drift * 0.85 + (seed / 2147483647 - 0.5) * 4
+    const day = 0.5 + 0.5 * Math.sin(f * 2 * Math.PI - 2.6)
+    const bump = (at, height, width) => height * Math.exp(-(((f - at) / width) ** 2))
+    const rx = Math.max(0.3, 2 + 9 * day + bump(0.9, 12, 0.04) + drift) * MiB
+    const cpu = Math.max(3, 9 + 12 * day + bump(0.62, 28, 0.02) + bump(0.9, 16, 0.03) + drift)
+    return { at: new Date((end - (n - 1 - i) * step) * 1000), cpu_percent: cpu, cpu_peak_percent: cpu * 1.4, memory_percent: 38 + f * 4 + drift / 4, rx_bytes_per_sec: rx, rx_peak_bytes_per_sec: rx * 1.8, tx_bytes_per_sec: rx * 0.28 }
+  })
+  return { step_seconds: step, points }
+})()
+// 此刻的读数接着曲线的末尾，不然最右边会有一截竖线。
+const last = history.points.at(-1)
+const system = {
+  cpu_percent: last.cpu_percent,
+  memory: { used_bytes: (last.memory_percent / 100) * 4 * GiB, total_bytes: 4 * GiB },
+  disk: { used_bytes: 23.2 * GiB, total_bytes: 40 * GiB },
+  network: { rx_bytes_per_sec: last.rx_bytes_per_sec, tx_bytes_per_sec: last.tx_bytes_per_sec, rx_total_bytes: 590 * GiB, tx_total_bytes: 44 * GiB },
+  uptime_seconds: 12 * 86400 + 4 * 3600,
+  unavailable: [],
+}
+// 核心其实刚启动半分钟，写成 9 小时前，曲线上的启动标注才落在中间。
+const status = { ...(await api('GET', 'core')), uptime_seconds: 9.2 * 3600 }
+const canned = { '/cantabox/api/v1/system': system, '/cantabox/api/v1/system/history': history, '/cantabox/api/v1/core': status }
+
+console.log('截图')
 const browser = await puppeteer.launch({
   executablePath: chrome,
   headless: true,
@@ -202,6 +243,11 @@ await Promise.all(['zh-CN', 'en'].map(async (locale) => {
     await page.goto(url, { waitUntil: 'networkidle0' })
     await sleep(2500)
   }
+  await page.setRequestInterception(true)
+  page.on('request', (req) => {
+    const body = canned[new URL(req.url()).pathname]
+    return body ? req.respond({ contentType: 'application/json', body: JSON.stringify(body) }) : req.continue()
+  })
   const shot = (name) => page.screenshot({ path: join(dir, `${name}.webp`), type: 'webp', quality: 82 })
 
   await size(1440, 900)
@@ -212,12 +258,10 @@ await Promise.all(['zh-CN', 'en'].map(async (locale) => {
   await page.click('button[type=submit]')
   await page.waitForSelector('header')
 
-  await size(1440, 1290)
-  await page.goto(`${origin}/cantabox/`, { waitUntil: 'networkidle2' })
-  await sleep(185_000) // 速率与连接曲线只记本页打开后的最近 3 分钟
+  await size(1440, 900)
+  await open(`${origin}/cantabox/`)
   await shot('overview')
 
-  await size(1440, 900)
   await open(`${origin}/cantabox/inbounds`)
   await shot('inbounds')
   await open(`${origin}/cantabox/users`)

@@ -5,7 +5,6 @@ import { errorText } from '../api/errors'
 import { listInbounds } from '../api/inbounds'
 import { getRouteSettings } from '../api/routeRules'
 import { listUsers } from '../api/users'
-import { emptyConnSeries, pushConnections } from '../utils/connections'
 import { usePolling } from './usePolling'
 
 /** 刷新间隔：几秒一轮足够看出连接的增减，又不让核心的接口一直忙。 */
@@ -13,12 +12,11 @@ const POLL_MS = 3000
 
 /**
  * 在线连接：定时刷新的连接列表（页面不可见时暂停），用户与入站的名字、出站的 tag（筛选下拉框列的是这些已有的，
- * 不只是此刻连接里出现的），断开操作；series 是 TCP/UDP 条数的迷你曲线（只在页面打开期间有）。
+ * 不只是此刻连接里出现的），断开操作。
  * 只要数量的地方（总览）传 names: false，不去取这些名字。
  */
 export function useConnections({ names = true }: { names?: boolean } = {}) {
   const report = ref<api.ConnectionsReport | null>(null)
-  const series = ref(emptyConnSeries())
   const loadError = ref('')
   const userNames = ref<ReadonlyMap<number, string>>(new Map())
   const inboundNames = ref<ReadonlyMap<number, string>>(new Map())
@@ -52,7 +50,6 @@ export function useConnections({ names = true }: { names?: boolean } = {}) {
     try {
       const r = await api.listConnections()
       report.value = r
-      series.value = pushConnections(series.value, r)
       loadError.value = ''
       if (names) await ensureNames(r.connections)
     } catch (e) {
@@ -85,5 +82,5 @@ export function useConnections({ names = true }: { names?: boolean } = {}) {
     return closed
   }
 
-  return { report, series, loadError, userNames, inboundNames, outboundTags, close, closeUser }
+  return { report, loadError, userNames, inboundNames, outboundTags, close, closeUser }
 }

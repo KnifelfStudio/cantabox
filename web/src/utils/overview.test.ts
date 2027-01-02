@@ -7,6 +7,7 @@ describe('parseOpen', () => {
     ['backup', 'backup'],
     ['versions', 'versions'],
     ['update', 'update'],
+    ['traffic', 'traffic'],
     ['unknown', null],
     ['LOGS', null],
     ['', null],

@@ -28,3 +28,23 @@ export interface SystemStatus {
 }
 
 export const getSystemStatus = () => request<SystemStatus>('GET', 'system')
+
+/** 历史里的一格：平均值，CPU 与下行另带峰值。null 是整格都没读出来，不是 0。 */
+export interface SystemHistoryPoint {
+  /** 这一格的起点。 */
+  at: string
+  cpu_percent: number | null
+  cpu_peak_percent: number | null
+  memory_percent: number | null
+  rx_bytes_per_sec: number | null
+  rx_peak_bytes_per_sec: number | null
+  tx_bytes_per_sec: number | null
+}
+
+/** 最近 24 小时，按时间升序。只在后端内存里，面板重启后重新积累（刚启动时 points 为空）。 */
+export interface SystemHistory {
+  step_seconds: number
+  points: SystemHistoryPoint[]
+}
+
+export const getSystemHistory = () => request<SystemHistory>('GET', 'system/history')

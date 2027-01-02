@@ -250,6 +250,7 @@ func (s *server) panel() http.Handler {
 	api.Handle("GET /api/v1/traffic/history", s.requireAuth(s.handleTrafficHistory))
 	// 服务器状态：只有资源占用的数字，令牌也可以读（requireAuth）。
 	api.Handle("GET /api/v1/system", s.requireAuth(s.handleSystem))
+	api.Handle("GET /api/v1/system/history", s.requireAuth(s.handleSystemHistory))
 	// 在线连接：全部只认登录会话（读取也是）。列表里有客户端 IP 与访问的域名，与日志同样敏感；
 	// 被断开的客户端通常马上重连，要挡住某个用户得停用他。
 	api.Handle("GET /api/v1/connections", s.requireSession(s.handleListConnections))

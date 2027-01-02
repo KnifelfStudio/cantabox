@@ -24,3 +24,6 @@ export function formatDuration(totalSeconds: number): string {
   }
   return parts.join(' ') || t('time.second', { n: 0 })
 }
+
+/** 一天里的时刻，如 "14:38"。 */
+export const formatClock = (at: number): string => new Date(at).toLocaleTimeString(currentLocale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })

@@ -1,7 +1,9 @@
 package httpapi
 
 import (
+	"math"
 	"net/http"
+	"time"
 
 	"github.com/KnifelfStudio/cantabox/internal/auth"
 	"github.com/KnifelfStudio/cantabox/internal/sysinfo"
@@ -10,6 +12,7 @@ import (
 // SystemService 是服务器状态路由需要的能力，由 *sysinfo.Sampler 实现。
 type SystemService interface {
 	Snapshot() (sysinfo.Snapshot, error)
+	History() []sysinfo.HistoryPoint
 }
 
 type usageResponse struct {
@@ -57,4 +60,47 @@ func (s *server) handleSystem(w http.ResponseWriter, r *http.Request, _ auth.Pri
 		UptimeSeconds: int64(snap.Uptime.Seconds()),
 		Unavailable:   unavailable,
 	})
+}
+
+// historyPointResponse 是历史里的一格。null 表示整格都没读出来，不是 0。
+type historyPointResponse struct {
+	At                time.Time `json:"at"` // 这一格的起点
+	CPUPercent        *float64  `json:"cpu_percent"`
+	CPUPeakPercent    *float64  `json:"cpu_peak_percent"`
+	MemoryPercent     *float64  `json:"memory_percent"`
+	RxBytesPerSec     *float64  `json:"rx_bytes_per_sec"`
+	RxPeakBytesPerSec *float64  `json:"rx_peak_bytes_per_sec"`
+	TxBytesPerSec     *float64  `json:"tx_bytes_per_sec"`
+}
+
+type systemHistoryResponse struct {
+	StepSeconds int64                  `json:"step_seconds"`
+	Points      []historyPointResponse `json:"points"`
+}
+
+// handleSystemHistory 返回最近 24 小时的资源历史，令牌也可以读（同 handleSystem）。面板刚启动时是空列表。
+func (s *server) handleSystemHistory(w http.ResponseWriter, r *http.Request, _ auth.Principal) {
+	history := s.cfg.System.History()
+	points := make([]historyPointResponse, 0, len(history))
+	for _, p := range history {
+		points = append(points, historyPointResponse{
+			At:                p.At.UTC(),
+			CPUPercent:        rounded(p.CPU, 10),
+			CPUPeakPercent:    rounded(p.CPUPeak, 10),
+			MemoryPercent:     rounded(p.Memory, 10),
+			RxBytesPerSec:     rounded(p.Rx, 1),
+			RxPeakBytesPerSec: rounded(p.RxPeak, 1),
+			TxBytesPerSec:     rounded(p.Tx, 1),
+		})
+	}
+	writeJSON(w, http.StatusOK, systemHistoryResponse{StepSeconds: int64(sysinfo.HistoryStep / time.Second), Points: points})
+}
+
+// rounded 把平均值收到 1/scale 的精度：曲线用不到十几位小数，近 300 个点能省下一半多的体积。
+func rounded(v *float64, scale float64) *float64 {
+	if v == nil {
+		return nil
+	}
+	r := math.Round(*v*scale) / scale
+	return &r
 }

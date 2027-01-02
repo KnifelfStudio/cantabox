@@ -2,6 +2,7 @@
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, Ellipsis, Plus, Search, Share2, X } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { toast } from 'vue-sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -35,7 +36,7 @@ import { deleteUserErrorText, expiryText, resetText, summarizeUser } from '../ut
 const route = useRoute()
 const router = useRouter()
 const { users, inbounds, loaded, loadError, traffic, load, create, update, setEnabled, remove } = useUsers()
-void load()
+const firstLoad = load()
 
 // 在线来自连接数据（与连接页同一个轮询，页面离开即停）；用不着名字，只要 user_id。
 // 它是面板从核心日志里对出来的，尽力而为；取不到（核心没运行或不带接口）时是 null，各处显示"—"而不是 0。
@@ -140,6 +141,23 @@ watch(
     if (!want || !ready) return
     wantNew.value = false
     openCreate()
+  },
+  { immediate: true },
+)
+
+// `?edit=<id>`（总览上的用户与待处理事项）打开某个用户的编辑对话框，同样处理后去掉参数。
+// 对话框已经开着就不动它：里面可能是没保存的内容。
+watch(
+  () => route.query.edit,
+  async (id) => {
+    if (id === undefined) return
+    void router.replace({ query: { ...route.query, edit: undefined } })
+    if (dialogOpen.value) return
+    await firstLoad
+    if (!loaded.value || dialogOpen.value) return
+    const user = users.value.find((u) => String(u.id) === id)
+    if (user) openEdit(user)
+    else toast.error(t('users.notFound'))
   },
   { immediate: true },
 )
